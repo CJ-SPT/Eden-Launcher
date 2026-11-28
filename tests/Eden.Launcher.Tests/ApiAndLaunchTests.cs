@@ -102,20 +102,67 @@ public sealed class ApiAndLaunchTests
     [Fact]
     public void LaunchArgumentsPreservePathsAndIsolateAccountSettings()
     {
-        string root = Path.Combine(Path.GetTempPath(), "client with spaces");
-        var server = new ServerReply("test-server", "Test", 1, ClientBuild.Number, "127.0.0.1:26100", "http://127.0.0.1:26101");
-        var account = new SessionReply(1000003, "Pilot", "secret", 1, null);
-        var start = ClientProcesses.CreateStartInfo(root, server, account, "ticket", "127.0.0.1:12345");
-        Assert.False(start.UseShellExecute);
-        Assert.Contains("/remotefilecachefolder=" + Path.Combine(root, "ResFiles"), start.ArgumentList);
-        Assert.Contains("/port:26100", start.ArgumentList);
-        Assert.Contains("/ssoToken=ticket", start.ArgumentList);
-        Assert.Equal("127.0.0.1:12345", start.Environment["EVE_PUBLIC_GATEWAY_ADDRESS"]);
-        var other = ClientProcesses.CreateStartInfo(root, server, account with { AccountId = 1000004 }, "ticket", "localhost:12345");
-        Assert.NotEqual(
-            start.ArgumentList.Single(arg => arg.StartsWith("/settingsprofile=", StringComparison.Ordinal)),
-            other.ArgumentList.Single(arg => arg.StartsWith("/settingsprofile=", StringComparison.Ordinal))
-        );
+        string temporary = Directory.CreateTempSubdirectory("eden-launch-").FullName;
+        try
+        {
+            string prefix = Path.Combine(temporary, "wine prefix");
+            string root = Path.Combine(prefix, "drive_c", "Eden client");
+            Directory.CreateDirectory(root);
+            File.WriteAllText(Path.Combine(prefix, "system.reg"), "");
+            File.WriteAllText(Path.Combine(prefix, "user.reg"), "");
+            var server = new ServerReply("test-server", "Test", 1, ClientBuild.Number, "127.0.0.1:26100", "http://127.0.0.1:26101");
+            var account = new SessionReply(1000003, "Pilot", "secret", 1, null);
+            var start = ClientProcesses.CreateStartInfo(root, server, account, "ticket", "127.0.0.1:12345");
+            Assert.False(start.UseShellExecute);
+            if (OperatingSystem.IsLinux())
+            {
+                Assert.Equal("wine", start.FileName);
+                Assert.Equal(Path.Combine(root, "tq", "bin64", "exefile.exe"), start.ArgumentList[0]);
+                Assert.Equal(prefix, start.Environment["WINEPREFIX"]);
+            }
+            else
+            {
+                Assert.Equal(Path.Combine(root, "tq", "bin64", "exefile.exe"), start.FileName);
+            }
+            Assert.Contains("/remotefilecachefolder=" + Path.Combine(root, "ResFiles"), start.ArgumentList);
+            Assert.Contains("/port:26100", start.ArgumentList);
+            Assert.Contains("/noCrashReportUpload", start.ArgumentList);
+            Assert.Contains("/ssoToken=ticket", start.ArgumentList);
+            Assert.Equal("127.0.0.1:12345", start.Environment["EVE_PUBLIC_GATEWAY_ADDRESS"]);
+            Assert.DoesNotContain(start.ArgumentList, argument => argument.Contains("EdenDev", StringComparison.Ordinal));
+            var other = ClientProcesses.CreateStartInfo(root, server, account with { AccountId = 1000004 }, "ticket", "localhost:12345");
+            Assert.NotEqual(
+                start.ArgumentList.Single(arg => arg.StartsWith("/settingsprofile=", StringComparison.Ordinal)),
+                other.ArgumentList.Single(arg => arg.StartsWith("/settingsprofile=", StringComparison.Ordinal))
+            );
+        }
+        finally
+        {
+            Directory.Delete(temporary, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void WinePrefixResolverRequiresACompletePrefix()
+    {
+        Assert.Null(new WinePrefixResolver("").Resolve());
+
+        string temporary = Directory.CreateTempSubdirectory("eden-prefix-").FullName;
+        try
+        {
+            string client = Path.Combine(temporary, "drive_c", "Eden client");
+            Directory.CreateDirectory(client);
+            File.WriteAllText(Path.Combine(temporary, "system.reg"), "");
+
+            Assert.Null(new WinePrefixResolver(client).Resolve());
+
+            File.WriteAllText(Path.Combine(temporary, "user.reg"), "");
+            Assert.Equal(OperatingSystem.IsLinux() ? temporary : null, new WinePrefixResolver(client).Resolve());
+        }
+        finally
+        {
+            Directory.Delete(temporary, recursive: true);
+        }
     }
 
     [Fact]

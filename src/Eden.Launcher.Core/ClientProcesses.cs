@@ -149,14 +149,28 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
 
     public static ProcessStartInfo CreateStartInfo(string root, ServerReply server, SessionReply session, string ticket, string gateway)
     {
+        bool isLinux = OperatingSystem.IsLinux();
+        if (!OperatingSystem.IsWindows() && !isLinux)
+        {
+            throw new PlatformNotSupportedException("Launching the game client is supported on Windows and Linux.");
+        }
+
         var endpoint = GameEndpoint.Parse(server.GameAddress);
         string bin = Path.Combine(root, "tq", "bin64");
-        var start = new ProcessStartInfo(Path.Combine(bin, "exefile.exe"))
+        string exePath = Path.Combine(bin, "exefile.exe");
+
+        var start = new ProcessStartInfo(isLinux ? "wine" : exePath)
         {
             WorkingDirectory = bin,
             UseShellExecute = false,
             WindowStyle = ProcessWindowStyle.Normal,
         };
+
+        if (isLinux)
+        {
+            start.ArgumentList.Add(exePath);
+        }
+
         // The pinned client accepts game port separately from the server hostname.
         foreach (
             string argument in new[]
@@ -167,6 +181,7 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
                 "/remotefilecachefolder=" + Path.Combine(root, "ResFiles"),
                 $"/settingsprofile=Eden_{SafeProfile(server.ServerId)}_{session.AccountId}",
                 "/triPlatform=dx11",
+                "/noCrashReportUpload",
                 "/ssoToken=" + ticket,
             }
         )
@@ -174,6 +189,23 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
             start.ArgumentList.Add(argument);
         }
         start.Environment["EVE_PUBLIC_GATEWAY_ADDRESS"] = gateway;
+
+        if (isLinux)
+        {
+            var winePrefix = new WinePrefixResolver(root).Resolve();
+
+            if (winePrefix is null)
+            {
+                throw new IOException($"Could not find a Wine prefix containing the client folder '{root}'.");
+            }
+
+            start.Environment["WINEPREFIX"] = winePrefix;
+            start.Environment["WINEDLLOVERRIDES"] = "winebrowser.exe=d";
+            start.Environment["WINEDEBUG"] = "-all";
+            start.Environment["PIPEWIRE_LATENCY"] = "2048/48000";
+            start.Environment["DXVK_LOG_LEVEL"] = "error";
+        }
+
         return start;
     }
 

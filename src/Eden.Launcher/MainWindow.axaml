@@ -440,6 +440,10 @@
               <TextBox Text="{Binding ClientRoot}" PlaceholderText="Eden client folder" AutomationProperties.Name="Client folder" />
               <Button Grid.Column="1" Content="Browse" Click="BrowseClient" />
             </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="10" IsEnabled="{OnPlatform Default=False, Linux=True}">
+              <TextBlock Text="WINEPREFIX" FontSize="11" Foreground="#59C7CF" />
+              <TextBlock Text="{Binding WinePrefix}" FontSize="11" />
+            </StackPanel>
             <Button
               Content="Use this client"
               Command="{Binding UseClientCommand}"

@@ -22,7 +22,7 @@ public sealed partial class App : Application
             var processes = new ClientProcesses(new ClientBuild());
             var viewModel = new MainViewModel(
                 new SettingsStore(directory),
-                new WindowsCredentialStore(Path.Combine(directory, "credentials")),
+                CreateCredentialStore(Path.Combine(directory, "credentials")),
                 new ClientInstallation(new ClientBuild()),
                 processes
             );
@@ -87,5 +87,18 @@ public sealed partial class App : Application
             desktop.Exit += (_, _) => tray.Dispose();
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static ICredentialStore CreateCredentialStore(string directory)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return new WindowsCredentialStore(directory);
+        }
+        if (OperatingSystem.IsLinux())
+        {
+            return new LinuxCredentialStore();
+        }
+        throw new PlatformNotSupportedException("Remembered sign-in is supported on Windows and Linux.");
     }
 }
