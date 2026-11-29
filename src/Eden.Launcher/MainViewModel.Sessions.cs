@@ -60,6 +60,11 @@ public partial class MainViewModel
         CancellationToken cancellation
     )
     {
+        if (string.IsNullOrEmpty(name))
+        {
+            return null;
+        }
+
         if (_credentials.Read(address, name) is not { } refresh)
         {
             return null;

@@ -58,6 +58,9 @@ public partial class MainViewModel : ObservableObject
     private string _clientRoot = "";
 
     [ObservableProperty]
+    private string _winePrefix = "";
+
+    [ObservableProperty]
     private string _sourceRoot = "";
 
     [ObservableProperty]
@@ -181,6 +184,7 @@ public partial class MainViewModel : ObservableObject
         ApiAddress = value.ApiAddress;
         CertificateAuthorityPath = value.CertificateAuthorityPath ?? "";
         ClientRoot = value.ClientRoot;
+        WinePrefix = new WinePrefixResolver(value.ClientRoot).Resolve() ?? "";
         UserName = value.UserName;
         _loading = false;
         ResetConnection();
@@ -221,6 +225,8 @@ public partial class MainViewModel : ObservableObject
     {
         ClientReady = false;
         ClientStatus = "Select Use this client to verify this folder.";
+
+        WinePrefix = new WinePrefixResolver(value).Resolve() ?? "";
     }
 
     partial void OnIsBusyChanged(bool value)

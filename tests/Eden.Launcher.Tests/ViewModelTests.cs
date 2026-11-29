@@ -321,12 +321,24 @@ public sealed class ViewModelTests
     public async Task RememberedSessionRestoresWithoutPersistingAPassword()
     {
         var credentials = new Credentials { Value = "old refresh" };
-        var model = Create(new Api(), credentials);
+        var model = Create(new Api(), credentials, "Pilot");
         await model.InitializeAsync();
         Assert.True(model.IsSignedIn);
         Assert.True(model.RememberMe);
         Assert.Empty(model.Password);
         Assert.Equal("refresh", credentials.Value);
+    }
+
+    [AvaloniaFact]
+    public async Task EmptyUserNameDoesNotQueryRememberedCredentials()
+    {
+        var credentials = new Credentials { Value = "refresh" };
+        var model = Create(new Api(), credentials);
+
+        await model.InitializeAsync();
+
+        Assert.False(model.IsSignedIn);
+        Assert.Equal(0, credentials.ReadCalls);
     }
 
     [AvaloniaFact]
@@ -354,7 +366,7 @@ public sealed class ViewModelTests
     {
         var api = new Api { Offline = true };
         var credentials = new Credentials { Value = "old refresh" };
-        var model = Create(api, credentials);
+        var model = Create(api, credentials, "Pilot");
         await model.InitializeAsync();
         model.ClientRoot = "prepared-client";
         Assert.False(model.IsSignedIn);
@@ -427,7 +439,7 @@ public sealed class ViewModelTests
     [AvaloniaFact]
     public async Task EditingServerAddressDropsThePreviousAccountSession()
     {
-        var model = Create(new Api(), new Credentials { Value = "refresh" });
+        var model = Create(new Api(), new Credentials { Value = "refresh" }, "Pilot");
         await model.InitializeAsync();
         Assert.True(model.IsSignedIn);
         model.ApiAddress = "https://another.example";
@@ -491,11 +503,11 @@ public sealed class ViewModelTests
     }
 
     [AvaloniaTheory]
-    [InlineData("")]
-    [InlineData("not a URL")]
-    [InlineData("/relative/path")]
-    [InlineData("https://")]
-    public async Task InvalidServerAddressesAreReportedByConnectAndSave(string address)
+    [InlineData("", "server address")]
+    [InlineData("not a URL", "server address")]
+    [InlineData("/relative/path", "HTTPS")]
+    [InlineData("https://", "server address")]
+    public async Task InvalidServerAddressesAreReportedByConnectAndSave(string address, string expectedMessage)
     {
         var model = new MainViewModel(new Settings(), new Credentials(), new Installation(), new Launcher());
         model.ApiAddress = address;
@@ -504,11 +516,11 @@ public sealed class ViewModelTests
         Assert.False(model.IsConnected);
         Assert.False(model.CanPlay);
         Assert.False(model.IsBusy);
-        Assert.Contains("server address", model.Status);
+        Assert.Contains(expectedMessage, model.Status);
         await model.SaveServerCommand.ExecuteAsync(null);
         Assert.True(model.IsError);
         Assert.False(model.IsBusy);
-        Assert.Contains("server address", model.Status);
+        Assert.Contains(expectedMessage, model.Status);
     }
 
     [AvaloniaTheory]
@@ -587,12 +599,16 @@ public sealed class ViewModelTests
         Assert.Equal("refresh", credentials.Value);
     }
 
-    private static MainViewModel Create(Api api, Credentials credentials) =>
-        new(new Settings(), credentials, new Installation(), new Launcher(), (_, _) => api);
+    private static MainViewModel Create(Api api, Credentials credentials, string userName = "") =>
+        new(new Settings(userName), credentials, new Installation(), new Launcher(), (_, _) => api);
 
-    private sealed class Settings : ISettingsStore
+    private sealed class Settings(string userName = "") : ISettingsStore
     {
-        public Task<LauncherSettings> LoadAsync() => Task.FromResult(LauncherSettings.Default());
+        public Task<LauncherSettings> LoadAsync()
+        {
+            var settings = LauncherSettings.Default();
+            return Task.FromResult(settings with { Servers = [settings.Servers[0] with { UserName = userName }] });
+        }
 
         public Task SaveAsync(LauncherSettings settings) => Task.CompletedTask;
 
@@ -603,8 +619,13 @@ public sealed class ViewModelTests
     private sealed class Credentials : ICredentialStore
     {
         public string? Value { get; set; }
+        public int ReadCalls { get; private set; }
 
-        public string? Read(string serverAddress, string userName) => Value;
+        public string? Read(string serverAddress, string userName)
+        {
+            ReadCalls++;
+            return Value;
+        }
 
         public void Write(string serverAddress, string userName, string? refreshToken) => Value = refreshToken;
     }

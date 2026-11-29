@@ -1,6 +1,6 @@
 # Eden Launcher
 
-Windows desktop launcher for [Eden](https://github.com/CJ-SPT/Eden), written in C# and Avalonia.
+Windows and Linux desktop launcher for [Eden](https://github.com/CJ-SPT/Eden), written in C# and Avalonia.
 
 The launcher prepares an isolated build 3662168 client, creates standard or invitation-protected developer accounts, signs in, optionally remembers accounts, and launches against local or remote servers. The layout follows the EVE launcher: navigation rail, reserved news column, account cards, game panel, and connection status. Server news delivery is intentionally deferred.
 
@@ -25,6 +25,10 @@ Extract the Windows x64 release ZIP and open `Eden.Desktop.exe`. No separate .NE
 3. Choose **Add account** and sign in or create an account with a 6–128 character password. **Remember me on this computer** is
    selected by default. Clear it for a temporary sign-in on a shared computer. Developer accounts require the server operator's invitation code.
 4. Choose the account card and press **Play**. Create characters in the game. Closing the launcher window while games run keeps their gateway connections alive in the system tray. Exit after closing the games.
+
+On Linux, install Wine and `secret-tool` with an available Secret Service keyring. Select the client folder inside a Wine
+prefix's `drive_c`; the launcher detects the prefix from its `drive_c`, `system.reg` and `user.reg` files and starts the client
+through Wine. Remembered sign-ins use the Secret Service keyring.
 
 The server runs separately. See [server setup](docs/server-setup.md) and [acceptance results](docs/acceptance.md).
 
@@ -51,7 +55,7 @@ Already-running accounts are skipped. Each account gets its own launch ticket an
 
 ## Build and verify
 
-Install SDK **10.0.403** and Python 3.11 or newer. From this repository:
+Install SDK **10.0.404** and Python 3.11 or newer. From this repository:
 
 ```powershell
 dotnet tool restore
@@ -71,11 +75,11 @@ This creates `artifacts/Eden-Launcher-win-x64.zip`.
 
 ## Structure
 
-- `Eden.Launcher`: Avalonia views, MVVM, native folder pickers, tray integration and Windows credential protection.
+- `Eden.Launcher`: Avalonia views, MVVM, native folder pickers, tray integration and platform credential protection.
 - `Eden.Launcher.Core`: typed HTTP contracts, settings, build validation, cancellable preparation, manifest verification, launch tracking and TLS gateway relay.
 - `Eden.Launcher.Tests`: core and Avalonia headless tests.
 
-The launcher talks only to the versioned HTTP API. It does not access the server database or load server assemblies. Settings and encrypted remembered tokens live under `%LOCALAPPDATA%\Eden Launcher`. Passwords are never saved. Set `EDEN_LAUNCHER_PROFILE_DIRECTORY` to use an isolated profile directory.
+The launcher talks only to the versioned HTTP API. It does not access the server database or load server assemblies. Settings live under the platform's local application data directory; remembered tokens use Windows credential protection or the Linux Secret Service. Passwords are never saved. Set `EDEN_LAUNCHER_PROFILE_DIRECTORY` to use an isolated profile directory.
 
 Client downloads, automatic updates, server process management, email and password recovery are outside v1. The news column is reserved for a future server news feed. It contains no hard-coded posts or external news requests.
 
