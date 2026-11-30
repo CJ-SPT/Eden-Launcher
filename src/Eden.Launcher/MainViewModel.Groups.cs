@@ -156,6 +156,7 @@ public partial class MainViewModel
             string address = ApiAddress;
             string authority = CertificateAuthorityPath.Trim();
             string root = ClientRoot;
+            var logLite = SelectedLogLiteOptions;
             var accounts = Accounts.ToArray();
             var members = group.AccountIds.Distinct().ToArray();
             int launched = 0;
@@ -197,7 +198,7 @@ public partial class MainViewModel
                     var (session, launch) =
                         result ?? throw new InvalidOperationException("Remembered sign-in expired or missing. Sign in to this account.");
                     launch = await ClientSkillArchive.DownloadForLaunchAsync(api, root, server, session, launch, cancellation);
-                    await _launcher.LaunchAsync(root, server, session, launch, authority, cancellation);
+                    await _launcher.LaunchAsync(root, server, session, launch, authority, cancellation, logLite);
                     RunningCount = _launcher.RunningCount;
                     launched++;
                     GroupResults.Add($"{name}: launched.");

@@ -32,6 +32,13 @@ through Wine. Remembered sign-ins use the Secret Service keyring.
 
 The server runs separately. See [server setup](docs/server-setup.md) and [acceptance results](docs/acceptance.md).
 
+For client diagnostics, open **Settings → Game Client**, check **Run LogLite with game client**, and choose **Save profile**
+to keep the setting for that server. **Play** and **Launch group** wait for LogLite to listen before starting the game.
+On Windows, a blank path uses the official EVE launcher's copy at `%LOCALAPPDATA%\eve-online\LogLite.exe`.
+Use **Browse** for a different location. On Linux, choose the Windows `LogLite.exe` to run it in the client's Wine prefix.
+An existing LogLite listener is reused. Use **File → Save as…** in LogLite to save the capture.
+See [CCP's LogLite guide](https://support.eveonline.com/hc/en-us/articles/5885024878236-LogLite-tool).
+
 Remembered sign-ins work across server restarts that preserve the world save. If you opened the launcher while the server was
 offline, choose **Connect** when it returns. **Play** and **Launch group** can renew a rejected access token using the remembered
 sign-in. If your saved sign-in has expired or you changed the server address, sign in again to save a new one.

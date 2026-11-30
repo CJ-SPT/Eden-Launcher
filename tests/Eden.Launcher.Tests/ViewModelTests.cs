@@ -408,6 +408,8 @@ public sealed class ViewModelTests
             Assert.Equal("refresh", credentials.Value);
             model.ClientRoot = root;
             await model.UseClientCommand.ExecuteAsync(null);
+            model.RunLogLite = true;
+            model.LogLitePath = " LogLite.exe ";
             api.RejectNextAccess = true;
             api.RejectRefresh = rejectRefresh;
 
@@ -427,6 +429,7 @@ public sealed class ViewModelTests
             {
                 Assert.Equal(new[] { "access", "access-renewed" }, api.LaunchAttempts);
                 Assert.Equal("access-renewed", launcher.LaunchedSession!.AccessToken);
+                Assert.Equal(new LogLiteOptions("LogLite.exe"), launcher.LogLite);
                 Assert.Equal("refresh", credentials.Value);
             }
         }
@@ -649,6 +652,7 @@ public sealed class ViewModelTests
     {
         public SessionReply? LaunchedSession { get; private set; }
         public string? LaunchedRoot { get; private set; }
+        public LogLiteOptions? LogLite { get; private set; }
         public int RunningCount => 0;
 
         public bool IsRunning(string serverId, long accountId) => false;
@@ -665,11 +669,13 @@ public sealed class ViewModelTests
             SessionReply session,
             LaunchReply launch,
             string? certificateAuthorityPath,
-            CancellationToken cancellation
+            CancellationToken cancellation,
+            LogLiteOptions? logLite = null
         )
         {
             LaunchedSession = session;
             LaunchedRoot = root;
+            LogLite = logLite;
             return Task.CompletedTask;
         }
     }

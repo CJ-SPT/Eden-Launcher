@@ -10,6 +10,8 @@ public sealed record ServerProfile
     public string ApiAddress { get; init; } = "http://127.0.0.1:26002";
     public string? CertificateAuthorityPath { get; init; }
     public string ClientRoot { get; init; } = "";
+    public bool RunLogLite { get; init; }
+    public string? LogLitePath { get; init; }
     public string UserName { get; init; } = "";
 
     public override string ToString() => Name;

@@ -114,6 +114,45 @@ public sealed class GroupLaunchTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task LogLiteSettingBindsPersistsAndAppliesToTheWholeGroup()
+    {
+        var model = await CreateAsync();
+        var window = new MainWindow { DataContext = model };
+        window.Show();
+        try
+        {
+            model.ShowSettings = true;
+            window.UpdateLayout();
+            var checkbox = window
+                .GetVisualDescendants()
+                .OfType<CheckBox>()
+                .Single(box => Equals(box.Content, "Run LogLite with game client"));
+            Assert.False(checkbox.IsChecked);
+            checkbox.IsChecked = true;
+            model.LogLitePath = " LogLite.exe ";
+            await model.SaveServerCommand.ExecuteAsync(null);
+            Assert.False(model.IsError);
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        var reopened = await CreateAsync(seed: false);
+        Assert.True(reopened.RunLogLite);
+        Assert.Equal("LogLite.exe", reopened.LogLitePath);
+        _credentials.Write(reopened.ApiAddress, "Pilot1", "refresh-1");
+        _credentials.Write(reopened.ApiAddress, "Pilot2", "refresh-2");
+        await reopened.LaunchGroupCommand.ExecuteAsync(null);
+
+        Assert.Equal(new long[] { 1, 2 }, _launcher.Launched);
+        Assert.Equal(new LogLiteOptions?[] { new("LogLite.exe"), new("LogLite.exe") }, _launcher.LogLiteSettings);
+        reopened.SelectedServer = reopened.Servers.Single(server => server.Id == "remote");
+        Assert.False(reopened.RunLogLite);
+        Assert.Empty(reopened.LogLitePath);
+    }
+
+    [AvaloniaFact]
     public async Task LaunchUsesCachedAndRememberedSessionsAndPreservesSelectedAccount()
     {
         var model = await CreateAsync(members: [1, 2, 2, 3]);
@@ -127,6 +166,7 @@ public sealed class GroupLaunchTests : IDisposable
 
         await model.LaunchGroupCommand.ExecuteAsync(null);
         Assert.Equal(new long[] { 1, 2 }, _launcher.Launched);
+        Assert.All(_launcher.LogLiteSettings, Assert.Null);
         Assert.Equal(new long[] { 2 }, _api.Refreshed);
         Assert.Equal(new long[] { 1, 2 }, _api.Tickets);
         Assert.Equal("refresh-2-rotated", _credentials.Read(model.ApiAddress, "Pilot2"));
@@ -354,6 +394,7 @@ public sealed class GroupLaunchTests : IDisposable
         public HashSet<long> Running { get; } = [];
         public HashSet<long> FailLaunch { get; } = [];
         public List<long> Launched { get; } = [];
+        public List<LogLiteOptions?> LogLiteSettings { get; } = [];
         public Action? AfterLaunch { get; set; }
         public int RunningCount => Running.Count;
         public event Action? Changed;
@@ -366,7 +407,8 @@ public sealed class GroupLaunchTests : IDisposable
             SessionReply session,
             LaunchReply launch,
             string? certificateAuthorityPath,
-            CancellationToken cancellation
+            CancellationToken cancellation,
+            LogLiteOptions? logLite = null
         )
         {
             Assert.Equal("ticket-" + session.AccountId, launch.Ticket);
@@ -376,6 +418,7 @@ public sealed class GroupLaunchTests : IDisposable
             }
             Running.Add(session.AccountId);
             Launched.Add(session.AccountId);
+            LogLiteSettings.Add(logLite);
             Changed?.Invoke();
             AfterLaunch?.Invoke();
             return Task.CompletedTask;

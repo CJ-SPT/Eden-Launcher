@@ -158,7 +158,8 @@ public sealed class CertificateDownloadTests
             SessionReply session,
             LaunchReply launch,
             string? certificateAuthorityPath,
-            CancellationToken cancellation
+            CancellationToken cancellation,
+            LogLiteOptions? logLite = null
         ) => throw new NotSupportedException();
     }
 }

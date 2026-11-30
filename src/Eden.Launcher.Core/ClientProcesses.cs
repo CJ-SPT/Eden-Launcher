@@ -13,7 +13,8 @@ public interface IClientLauncher
         SessionReply session,
         LaunchReply launch,
         string? certificateAuthorityPath,
-        CancellationToken cancellation
+        CancellationToken cancellation,
+        LogLiteOptions? logLite = null
     );
 }
 
@@ -44,7 +45,8 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
         SessionReply session,
         LaunchReply launch,
         string? certificateAuthorityPath,
-        CancellationToken cancellation
+        CancellationToken cancellation,
+        LogLiteOptions? logLite = null
     )
     {
         root = ClientInstallation.Canonical(root);
@@ -89,6 +91,10 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
                     throw new InvalidOperationException(
                         "Close this installation's game clients before changing server keys, chat trust or skills."
                     );
+                }
+                if (logLite is not null)
+                {
+                    await LogLite.EnsureListeningAsync(root, logLite, cancellation);
                 }
                 if (launch.ExpiresAt <= DateTimeOffset.UtcNow.ToUnixTimeSeconds())
                 {
@@ -149,28 +155,8 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
 
     public static ProcessStartInfo CreateStartInfo(string root, ServerReply server, SessionReply session, string ticket, string gateway)
     {
-        bool isLinux = OperatingSystem.IsLinux();
-        if (!OperatingSystem.IsWindows() && !isLinux)
-        {
-            throw new PlatformNotSupportedException("Launching the game client is supported on Windows and Linux.");
-        }
-
         var endpoint = GameEndpoint.Parse(server.GameAddress);
-        string bin = Path.Combine(root, "tq", "bin64");
-        string exePath = Path.Combine(bin, "exefile.exe");
-
-        var start = new ProcessStartInfo(isLinux ? "wine" : exePath)
-        {
-            WorkingDirectory = bin,
-            UseShellExecute = false,
-            WindowStyle = ProcessWindowStyle.Normal,
-        };
-
-        if (isLinux)
-        {
-            start.ArgumentList.Add(exePath);
-        }
-
+        var start = CreateExecutableStartInfo(root, Path.Combine(root, "tq", "bin64", "exefile.exe"));
         // The pinned client accepts game port separately from the server hostname.
         foreach (
             string argument in new[]
@@ -189,9 +175,25 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
             start.ArgumentList.Add(argument);
         }
         start.Environment["EVE_PUBLIC_GATEWAY_ADDRESS"] = gateway;
+        return start;
+    }
 
+    internal static ProcessStartInfo CreateExecutableStartInfo(string root, string executable)
+    {
+        bool isLinux = OperatingSystem.IsLinux();
+        if (!OperatingSystem.IsWindows() && !isLinux)
+        {
+            throw new PlatformNotSupportedException("Launching the game client is supported on Windows and Linux.");
+        }
+        var start = new ProcessStartInfo(isLinux ? "wine" : executable)
+        {
+            WorkingDirectory = Path.GetDirectoryName(executable)!,
+            UseShellExecute = false,
+            WindowStyle = ProcessWindowStyle.Normal,
+        };
         if (isLinux)
         {
+            start.ArgumentList.Add(executable);
             var winePrefix = new WinePrefixResolver(root).Resolve();
 
             if (winePrefix is null)

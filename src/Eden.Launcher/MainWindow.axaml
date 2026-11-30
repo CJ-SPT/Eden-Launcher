@@ -451,6 +451,17 @@
               HorizontalAlignment="Left"
             />
             <TextBlock Text="{Binding ClientStatus}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+            <StackPanel Spacing="6" IsEnabled="{Binding CanWork}">
+              <CheckBox Content="Run LogLite with game client" IsChecked="{Binding RunLogLite}" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding RunLogLite}">
+                <TextBox
+                  Text="{Binding LogLitePath}"
+                  PlaceholderText="{OnPlatform Default='Automatic · official EVE launcher', Linux='Path to LogLite.exe'}"
+                  AutomationProperties.Name="LogLite executable"
+                />
+                <Button Grid.Column="1" Content="Browse" Click="BrowseLogLite" AutomationProperties.Name="Browse for LogLite" />
+              </Grid>
+            </StackPanel>
             <Expander Header="Prepare a new Eden client" HorizontalAlignment="Stretch">
               <StackPanel Spacing="14" Margin="0,12,0,0">
                 <TextBlock

@@ -58,6 +58,14 @@ public partial class MainViewModel : ObservableObject
     private string _clientRoot = "";
 
     [ObservableProperty]
+    private bool _runLogLite;
+
+    [ObservableProperty]
+    private string _logLitePath = "";
+
+    private LogLiteOptions? SelectedLogLiteOptions => RunLogLite ? new(LogLitePath.Trim()) : null;
+
+    [ObservableProperty]
     private string _winePrefix = "";
 
     [ObservableProperty]
@@ -184,6 +192,8 @@ public partial class MainViewModel : ObservableObject
         ApiAddress = value.ApiAddress;
         CertificateAuthorityPath = value.CertificateAuthorityPath ?? "";
         ClientRoot = value.ClientRoot;
+        RunLogLite = value.RunLogLite;
+        LogLitePath = value.LogLitePath ?? "";
         WinePrefix = new WinePrefixResolver(value.ClientRoot).Resolve() ?? "";
         UserName = value.UserName;
         _loading = false;
@@ -482,6 +492,8 @@ public partial class MainViewModel : ObservableObject
             CertificateAuthorityPath =
                 verifiedAuthorityPath ?? (string.IsNullOrWhiteSpace(CertificateAuthorityPath) ? null : CertificateAuthorityPath.Trim()),
             ClientRoot = ClientRoot.Trim(),
+            RunLogLite = RunLogLite,
+            LogLitePath = string.IsNullOrWhiteSpace(LogLitePath) ? null : LogLitePath.Trim(),
             UserName = UserName.Trim(),
         };
         await SaveSettingsAsync(profile, _savedAccounts.ToArray());
@@ -662,6 +674,7 @@ public partial class MainViewModel : ObservableObject
             string address = ApiAddress;
             string authority = CertificateAuthorityPath.Trim();
             string root = ClientRoot;
+            var logLite = SelectedLogLiteOptions;
             var session = _session ?? throw new InvalidOperationException("Sign in before launching the game.");
             var account = SelectedAccount ?? throw new InvalidOperationException("Choose an account before launching the game.");
             using var api = _apiFactory(address, authority);
@@ -688,7 +701,7 @@ public partial class MainViewModel : ObservableObject
                 Status = "Checking server skill updates…";
             }
             launch = await ClientSkillArchive.DownloadForLaunchAsync(api, root, server, current, launch, cancellation);
-            await _launcher.LaunchAsync(root, server, current, launch, authority, cancellation);
+            await _launcher.LaunchAsync(root, server, current, launch, authority, cancellation, logLite);
             RunningCount = _launcher.RunningCount;
             Status = "Game launched. Fly safe.";
         });

@@ -74,6 +74,21 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void BrowseLogLite(object? sender, RoutedEventArgs args)
+    {
+        var result = await StorageProvider.OpenFilePickerAsync(
+            new FilePickerOpenOptions
+            {
+                Title = "Choose LogLite.exe",
+                FileTypeFilter = [new("Windows executables") { Patterns = ["*.exe"] }],
+            }
+        );
+        if (DataContext is MainViewModel viewModel && result.Count == 1 && result[0].TryGetLocalPath() is { } path)
+        {
+            viewModel.LogLitePath = path;
+        }
+    }
+
     private async void BrowseSource(object? sender, RoutedEventArgs args)
     {
         if (DataContext is MainViewModel viewModel && await PickFolderAsync("Choose original EVE installation") is { } path)
