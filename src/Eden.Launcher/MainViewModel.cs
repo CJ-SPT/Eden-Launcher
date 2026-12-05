@@ -153,7 +153,17 @@ public partial class MainViewModel : ObservableObject
         _launcher = launcher;
         _apiFactory = apiFactory ?? ((address, authority) => new LauncherApiClient(address, certificateAuthorityPath: authority));
         _build = clientBuild ?? new ClientBuild();
-        _launcher.Changed += () => Dispatcher.UIThread.Post(() => RunningCount = _launcher.RunningCount);
+        _launcher.Changed += () => Dispatcher.UIThread.Post(UpdateRunningState);
+    }
+
+    private void UpdateRunningState()
+    {
+        string? serverId = SelectedServer?.Id;
+        foreach (SavedAccount account in Accounts)
+        {
+            account.IsRunning = serverId is not null && _launcher.IsRunning(serverId, account.AccountId);
+        }
+        RunningCount = _launcher.RunningCount;
     }
 
     public async Task InitializeAsync()
@@ -206,6 +216,7 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(HasAccounts));
         OnPropertyChanged(nameof(ShowFirstAccountHint));
         LoadGroups();
+        UpdateRunningState();
         ClientReady = false;
         if (!_loading)
         {

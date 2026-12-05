@@ -368,6 +368,38 @@ public sealed class GroupLaunchTests : IDisposable
         Assert.Contains("2 need attention", model.GroupStatus);
     }
 
+    [AvaloniaFact]
+    public async Task RunningAccountIsReflectedInTheAccountCard()
+    {
+        var model = await CreateAsync(members: [1, 2]);
+        _credentials.Write(model.ApiAddress, "Pilot1", "refresh-1");
+        _credentials.Write(model.ApiAddress, "Pilot2", "refresh-2");
+        await model.LaunchGroupCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(new long[] { 1, 2 }, _launcher.Launched);
+        Assert.True(model.Accounts.Single(account => account.AccountId == 1).IsRunning);
+        Assert.True(model.Accounts.Single(account => account.AccountId == 2).IsRunning);
+        Assert.False(model.Accounts.Single(account => account.AccountId == 3).IsRunning);
+    }
+
+    [AvaloniaFact]
+    public async Task StoppedAccountIsNoLongerReflectedAsRunning()
+    {
+        var model = await CreateAsync(members: [1]);
+        _credentials.Write(model.ApiAddress, "Pilot1", "refresh-1");
+        await model.LaunchGroupCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(model.Accounts.Single(account => account.AccountId == 1).IsRunning);
+
+        _launcher.Running.Remove(1);
+        _launcher.RaiseChanged();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(model.Accounts.Single(account => account.AccountId == 1).IsRunning);
+    }
+
     private sealed class Credentials : ICredentialStore
     {
         private readonly Dictionary<(string Address, string Name), string?> _values = [];
@@ -398,6 +430,7 @@ public sealed class GroupLaunchTests : IDisposable
         public Action? AfterLaunch { get; set; }
         public int RunningCount => Running.Count;
         public event Action? Changed;
+        public void RaiseChanged() => Changed?.Invoke();
 
         public bool IsRunning(string serverId, long accountId) => Running.Contains(accountId);
 
