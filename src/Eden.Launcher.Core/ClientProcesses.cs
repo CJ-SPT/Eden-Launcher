@@ -94,7 +94,7 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
                 }
                 if (logLite is not null)
                 {
-                    await LogLite.EnsureListeningAsync(root, logLite, cancellation);
+                    await LogLite.EnsureListeningAsync(root, logLite, session.AccountId, cancellation);
                 }
                 if (launch.ExpiresAt <= DateTimeOffset.UtcNow.ToUnixTimeSeconds())
                 {
@@ -156,7 +156,7 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
     public static ProcessStartInfo CreateStartInfo(string root, ServerReply server, SessionReply session, string ticket, string gateway)
     {
         var endpoint = GameEndpoint.Parse(server.GameAddress);
-        var start = CreateExecutableStartInfo(root, Path.Combine(root, "tq", "bin64", "exefile.exe"));
+        var start = CreateExecutableStartInfo(root, Path.Combine(root, "tq", "bin64", "exefile.exe"), session.AccountId);
         // The pinned client accepts game port separately from the server hostname.
         foreach (
             string argument in new[]
@@ -178,7 +178,7 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
         return start;
     }
 
-    internal static ProcessStartInfo CreateExecutableStartInfo(string root, string executable)
+    internal static ProcessStartInfo CreateExecutableStartInfo(string root, string executable, long accountId)
     {
         bool isLinux = OperatingSystem.IsLinux();
         if (!OperatingSystem.IsWindows() && !isLinux)
@@ -206,7 +206,15 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
             start.Environment["WINEDEBUG"] = "-all";
             start.Environment["PIPEWIRE_LATENCY"] = "2048/48000";
             start.Environment["DXVK_LOG_LEVEL"] = "error";
+            // start.Environment["__NV_PRIME_RENDER_OFFLOAD"] = "1";
+            // start.Environment["__GLX_VENDOR_LIBRARY_NAME"] = "nvidia";
+            start.Environment["DRI_PRIME"] = "0";
+            start.Environment["LD_PRELOAD"] = "";
+            start.Environment["WINEESYNC"] = "1";
+            start.Environment["WINEFSYNC"] = "1";
         }
+
+        start.Environment["EDEN_ACCOUNT_ID"] = accountId.ToString();
 
         return start;
     }
