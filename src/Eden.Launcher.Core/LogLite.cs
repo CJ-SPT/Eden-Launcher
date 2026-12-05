@@ -14,7 +14,7 @@ internal static class LogLite
     private static readonly TimeSpan s_startupTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan s_pollInterval = TimeSpan.FromMilliseconds(100);
 
-    internal static async Task EnsureListeningAsync(string root, LogLiteOptions options, CancellationToken cancellation)
+    internal static async Task EnsureListeningAsync(string root, LogLiteOptions options, long accountId, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
         if (IsListening())
@@ -34,7 +34,7 @@ internal static class LogLite
             );
         }
 
-        using var process = Start(root, path);
+        using var process = Start(root, path, accountId);
         long startedAt = Stopwatch.GetTimestamp();
         while (Stopwatch.GetElapsedTime(startedAt) < s_startupTimeout)
         {
@@ -74,11 +74,11 @@ internal static class LogLite
         }
     }
 
-    private static Process Start(string root, string path)
+    private static Process Start(string root, string path, long accountId)
     {
         try
         {
-            return Process.Start(ClientProcesses.CreateExecutableStartInfo(root, path))
+            return Process.Start(ClientProcesses.CreateExecutableStartInfo(root, path, accountId))
                 ?? throw new IOException("LogLite could not start.");
         }
         catch (Win32Exception error)

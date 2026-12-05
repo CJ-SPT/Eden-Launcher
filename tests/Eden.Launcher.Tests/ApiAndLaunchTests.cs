@@ -143,6 +143,31 @@ public sealed class ApiAndLaunchTests
     }
 
     [Fact]
+    public void LaunchStartInfoCarriesAccountIdEnvironmentVariable()
+    {
+        string temporary = Directory.CreateTempSubdirectory("eden-launch-").FullName;
+        try
+        {
+            string root = Path.Combine(temporary, "drive_c", "Eden client");
+            Directory.CreateDirectory(root);
+            File.WriteAllText(Path.Combine(temporary, "system.reg"), "");
+            File.WriteAllText(Path.Combine(temporary, "user.reg"), "");
+            var server = new ServerReply("test-server", "Test", 1, ClientBuild.Number, "127.0.0.1:26100", "http://127.0.0.1:26101");
+            var account = new SessionReply(1000003, "Pilot", "secret", 1, null);
+            var start = ClientProcesses.CreateStartInfo(root, server, account, "ticket", "127.0.0.1:12345");
+            Assert.Equal(account.AccountId.ToString(), start.Environment["EDEN_ACCOUNT_ID"]);
+
+            var other = ClientProcesses.CreateStartInfo(root, server, account with { AccountId = 1000004 }, "ticket", "127.0.0.1:12345");
+            Assert.Equal("1000004", other.Environment["EDEN_ACCOUNT_ID"]);
+            Assert.NotEqual(start.Environment["EDEN_ACCOUNT_ID"], other.Environment["EDEN_ACCOUNT_ID"]);
+        }
+        finally
+        {
+            Directory.Delete(temporary, recursive: true);
+        }
+    }
+
+    [Fact]
     public void WinePrefixResolverRequiresACompletePrefix()
     {
         Assert.Null(new WinePrefixResolver("").Resolve());
