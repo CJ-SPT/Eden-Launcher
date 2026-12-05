@@ -24,6 +24,7 @@ public partial class MainViewModel : ObservableObject
     private readonly Dictionary<string, SessionReply> _sessions = [];
     private bool _selectingAccount;
     private SavedAccount? _accountBeforeAdd;
+    private string? _connectedServerId;
 
     public ObservableCollection<ServerProfile> Servers { get; } = [];
     public ObservableCollection<SavedAccount> Accounts { get; } = [];
@@ -158,10 +159,9 @@ public partial class MainViewModel : ObservableObject
 
     private void UpdateRunningState()
     {
-        string? serverId = SelectedServer?.Id;
         foreach (SavedAccount account in Accounts)
         {
-            account.IsRunning = serverId is not null && _launcher.IsRunning(serverId, account.AccountId);
+            account.IsRunning = _connectedServerId is not null && _launcher.IsRunning(_connectedServerId, account.AccountId);
         }
         RunningCount = _launcher.RunningCount;
     }
@@ -453,6 +453,7 @@ public partial class MainViewModel : ObservableObject
 
     private void SetConnected(ServerReply server)
     {
+        _connectedServerId = server.ServerId;
         IsConnected = true;
         if (server.WorldStatus != WorldStatus.Ready)
         {

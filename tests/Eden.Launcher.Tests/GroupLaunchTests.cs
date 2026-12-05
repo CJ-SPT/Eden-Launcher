@@ -432,7 +432,10 @@ public sealed class GroupLaunchTests : IDisposable
         public event Action? Changed;
         public void RaiseChanged() => Changed?.Invoke();
 
-        public bool IsRunning(string serverId, long accountId) => Running.Contains(accountId);
+        // The connected server's ServerId (from the API, "test") must match, not the
+        // settings profile's GUID Id. This locks in the running-card server-id match.
+        public bool IsRunning(string serverId, long accountId) =>
+            serverId == "test" && Running.Contains(accountId);
 
         public Task LaunchAsync(
             string root,
