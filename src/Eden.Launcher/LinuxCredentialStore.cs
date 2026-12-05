@@ -21,6 +21,11 @@ public sealed class LinuxCredentialStore : ICredentialStore
     public void Write(string serverAddress, string userName, string? refreshToken)
     {
         ProcessResult result = Run(refreshToken is null ? "clear" : "store", serverAddress, userName, refreshToken);
+        if (refreshToken is null && result.ExitCode == 1 && string.IsNullOrEmpty(result.Error))
+        {
+            // Clearing a remembered sign-in that was never stored is a no-op success.
+            return;
+        }
         EnsureSuccess(result);
     }
 
