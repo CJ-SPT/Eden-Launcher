@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -17,11 +18,26 @@ public sealed record ServerProfile
     public override string ToString() => Name;
 }
 
-public sealed record SavedAccount(string ServerProfileId, long AccountId, string UserName, bool Developer)
+public sealed record SavedAccount(string ServerProfileId, long AccountId, string UserName, bool Developer) : INotifyPropertyChanged
 {
     public string Initial => UserName.Length == 0 ? "E" : UserName[..1].ToUpperInvariant();
     public string Caption => Developer ? "DEVELOPER ACCOUNT" : "EDEN ACCOUNT";
-    public bool IsRunning { get; set; }
+
+    private bool _isRunning;
+    public bool IsRunning
+    {
+        get => _isRunning;
+        set
+        {
+            if (_isRunning != value)
+            {
+                _isRunning = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsRunning)));
+            }
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 }
 
 public sealed record LaunchGroup(string Id, string ServerProfileId, string Name, IReadOnlyList<long> AccountIds)
