@@ -1,7 +1,5 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using System.Threading;
-using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -281,13 +279,7 @@ public sealed class ViewModelTests
             try
             {
                 var accounts = window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Classes.Contains("accounts"));
-                model.SelectedAccount = model.Accounts.Single();
-                // Wait for the async account-selection flow to complete before asserting UI state.
-                using var selectionCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                while (model.IsBusy)
-                {
-                    await Task.Delay(50, selectionCts.Token);
-                }
+                accounts.SelectedItem = account;
                 Assert.False(model.IsSignedIn);
                 Assert.Equal(!serverUnavailable, model.ShowAccountDialog);
                 if (model.ShowAccountDialog)

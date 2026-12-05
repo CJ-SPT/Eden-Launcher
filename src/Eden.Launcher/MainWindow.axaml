@@ -3,7 +3,6 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:local="using:Eden.Launcher"
   xmlns:core="using:Eden.Launcher.Core"
-  xmlns:converters="using:Eden.Launcher.Converters"
   x:Class="Eden.Launcher.MainWindow"
   x:DataType="local:MainViewModel"
   Title="Eden Launcher"
@@ -51,9 +50,6 @@
       <Setter Property="BorderBrush" Value="#59C7CF" />
     </Style>
   </Window.Styles>
-  <Window.Resources>
-    <converters:BoolToBrushConverter x:Key="BoolToBrushConverter" />
-  </Window.Resources>
   <Grid RowDefinitions="52,*,50" ColumnDefinitions="72,*">
     <Border Grid.ColumnSpan="2" Background="#111111">
       <Grid ColumnDefinitions="120,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto">
@@ -183,8 +179,8 @@
             >
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="core:SavedAccount">
-                  <Border Padding="14,16" MinHeight="80" BorderBrush="{Binding IsRunning, Converter={StaticResource BoolToBrushConverter}}" BorderThickness="2,0,0,0">
-                    <Grid ColumnDefinitions="44,*" ColumnSpacing="12">
+                  <Border Padding="14,16" MinHeight="80">
+                    <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="12">
                       <Border Background="#264149" Width="44" Height="44" CornerRadius="3">
                         <TextBlock
                           Text="{Binding Initial}"
@@ -198,6 +194,18 @@
                         <TextBlock Text="{Binding UserName}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" />
                         <TextBlock Text="{Binding Caption}" Classes="muted" FontSize="10" />
                       </StackPanel>
+                      <Border
+                        Grid.Column="2"
+                        Background="#15412C"
+                        BorderBrush="#35D98F"
+                        BorderThickness="1"
+                        CornerRadius="3"
+                        Padding="6,2"
+                        IsVisible="{Binding IsRunning}"
+                        VerticalAlignment="Center"
+                      >
+                        <TextBlock Text="RUNNING" Foreground="#35D98F" FontSize="9" FontWeight="Bold" />
+                      </Border>
                     </Grid>
                   </Border>
                 </DataTemplate>
