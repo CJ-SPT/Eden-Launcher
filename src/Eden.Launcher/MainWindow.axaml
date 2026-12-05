@@ -3,6 +3,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:local="using:Eden.Launcher"
   xmlns:core="using:Eden.Launcher.Core"
+  xmlns:converters="using:Eden.Launcher.Converters"
   x:Class="Eden.Launcher.MainWindow"
   x:DataType="local:MainViewModel"
   Title="Eden Launcher"
@@ -50,6 +51,9 @@
       <Setter Property="BorderBrush" Value="#59C7CF" />
     </Style>
   </Window.Styles>
+  <Window.Resources>
+    <converters:BoolToBrushConverter x:Key="BoolToBrushConverter" />
+  </Window.Resources>
   <Grid RowDefinitions="52,*,50" ColumnDefinitions="72,*">
     <Border Grid.ColumnSpan="2" Background="#111111">
       <Grid ColumnDefinitions="120,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto">
@@ -179,7 +183,12 @@
             >
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="core:SavedAccount">
-                  <Border Padding="14,16" MinHeight="80">
+                  <Border
+                    Padding="14,16"
+                    MinHeight="80"
+                    BorderBrush="{Binding IsRunning, Converter={StaticResource BoolToBrushConverter}}"
+                    BorderThickness="2,0,0,0"
+                  >
                     <Grid ColumnDefinitions="44,*" ColumnSpacing="12">
                       <Border Background="#264149" Width="44" Height="44" CornerRadius="3">
                         <TextBlock

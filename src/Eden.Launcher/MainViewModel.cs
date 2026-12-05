@@ -20,6 +20,7 @@ public partial class MainViewModel : ObservableObject
     private bool _loading;
     private bool _updatingProfile;
     private string? _sessionAddress;
+    private string? _connectedServerId;
     private readonly List<SavedAccount> _savedAccounts = [];
     private readonly Dictionary<string, SessionReply> _sessions = [];
     private bool _selectingAccount;
@@ -153,7 +154,7 @@ public partial class MainViewModel : ObservableObject
         _launcher = launcher;
         _apiFactory = apiFactory ?? ((address, authority) => new LauncherApiClient(address, certificateAuthorityPath: authority));
         _build = clientBuild ?? new ClientBuild();
-        _launcher.Changed += () => Dispatcher.UIThread.Post(() => RunningCount = _launcher.RunningCount);
+        _launcher.Changed += () => Dispatcher.UIThread.Post(UpdateRunningState);
     }
 
     public async Task InitializeAsync()
@@ -206,6 +207,7 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(HasAccounts));
         OnPropertyChanged(nameof(ShowFirstAccountHint));
         LoadGroups();
+        UpdateRunningState();
         ClientReady = false;
         if (!_loading)
         {
@@ -441,6 +443,7 @@ public partial class MainViewModel : ObservableObject
 
     private void SetConnected(ServerReply server)
     {
+        _connectedServerId = server.ServerId;
         IsConnected = true;
         if (server.WorldStatus != WorldStatus.Ready)
         {
@@ -452,6 +455,15 @@ public partial class MainViewModel : ObservableObject
         AdministrationUri = server.AdministrationUri(ApiAddress);
         ConnectionStatus = "CONNECTED · " + server.Name;
         Status = IsSignedIn ? "Connected. Your account is ready." : "Connected. Sign in or create an account.";
+    }
+
+    private void UpdateRunningState()
+    {
+        foreach (SavedAccount account in Accounts)
+        {
+            account.IsRunning = _connectedServerId is not null && _launcher.IsRunning(_connectedServerId, account.AccountId);
+        }
+        RunningCount = _launcher.RunningCount;
     }
 
     [RelayCommand]

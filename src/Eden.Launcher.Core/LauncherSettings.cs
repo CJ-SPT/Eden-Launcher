@@ -21,6 +21,7 @@ public sealed record SavedAccount(string ServerProfileId, long AccountId, string
 {
     public string Initial => UserName.Length == 0 ? "E" : UserName[..1].ToUpperInvariant();
     public string Caption => Developer ? "DEVELOPER ACCOUNT" : "EDEN ACCOUNT";
+    public bool IsRunning { get; set; }
 }
 
 public sealed record LaunchGroup(string Id, string ServerProfileId, string Name, IReadOnlyList<long> AccountIds)
