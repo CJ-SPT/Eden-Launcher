@@ -455,6 +455,7 @@ public partial class MainViewModel : ObservableObject
         AdministrationUri = server.AdministrationUri(ApiAddress);
         ConnectionStatus = "CONNECTED · " + server.Name;
         Status = IsSignedIn ? "Connected. Your account is ready." : "Connected. Sign in or create an account.";
+        UpdateRunningState();
     }
 
     private void UpdateRunningState()
