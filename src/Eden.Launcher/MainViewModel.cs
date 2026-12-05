@@ -297,6 +297,7 @@ public partial class MainViewModel : ObservableObject
     partial void OnSelectedAccountChanged(SavedAccount? value)
     {
         OnPropertyChanged(nameof(HasSelectedAccount));
+        UpdateRunningState();
         if (value is not null && !_selectingAccount)
         {
             _ = SelectAccountAsync(value);
