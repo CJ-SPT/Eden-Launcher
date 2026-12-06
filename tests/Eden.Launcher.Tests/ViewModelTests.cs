@@ -803,11 +803,6 @@ public sealed class ViewModelTests
             return Task.FromResult<IReadOnlyList<PilotReply>>(PilotsResult);
         }
 
-        public Task<byte[]?> PilotPortraitAsync(long pilotId, string accessToken, CancellationToken cancellation = default)
-        {
-            return Task.FromResult<byte[]?>(null);
-        }
-
         public void Dispose() { }
     }
 }

@@ -25,7 +25,7 @@ public sealed record SessionReply(
     bool Developer = false
 );
 
-public sealed record PilotReply(long PilotId, string Name, string CloneGrade, string? Location, byte[]? Portrait = null);
+public sealed record PilotReply(long PilotId, string Name, string CloneGrade, string? Location);
 
 public sealed record LaunchReply(string Ticket, long ExpiresAt, string Manifest)
 {

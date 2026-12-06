@@ -54,7 +54,6 @@
   <Window.Resources>
     <converters:BoolToBrushConverter x:Key="BoolToBrushConverter" />
     <converters:CloneGradeConverter x:Key="CloneGradeConverter" />
-    <converters:ByteToImageConverter x:Key="ByteToImageConverter" />
   </Window.Resources>
   <Grid RowDefinitions="52,*,50" ColumnDefinitions="72,*">
     <Border Grid.ColumnSpan="2" Background="#111111">
@@ -208,14 +207,7 @@
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="core:PilotReply">
                               <StackPanel Spacing="2" Margin="0,0,0,4">
-                                <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="8" VerticalAlignment="Center">
-                                  <Image
-                                    Source="{Binding Portrait, Converter={StaticResource ByteToImageConverter}}"
-                                    Width="44"
-                                    Height="44"
-                                    VerticalAlignment="Center"
-                                    HorizontalAlignment="Left"
-                                  />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24" VerticalAlignment="Center">
                                   <TextBlock
                                     Text="{Binding Name}"
                                     FontWeight="Bold"

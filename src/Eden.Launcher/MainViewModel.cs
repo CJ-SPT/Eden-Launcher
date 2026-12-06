@@ -615,22 +615,7 @@ public partial class MainViewModel : ObservableObject
         try
         {
             using var api = _apiFactory(ApiAddress, CertificateAuthorityPath.Trim());
-            var pilots = await api.PilotsAsync(accessToken, CancellationToken.None);
-            var withPortraits = new List<PilotReply>();
-            foreach (var pilot in pilots)
-            {
-                try
-                {
-                    var portrait = await api.PilotPortraitAsync(pilot.PilotId, accessToken, CancellationToken.None);
-                    withPortraits.Add(pilot with { Portrait = portrait });
-                }
-                catch
-                {
-                    // Portrait fetch is supplementary; a failure must not block sign-in.
-                    withPortraits.Add(pilot);
-                }
-            }
-            account.Pilots = withPortraits;
+            account.Pilots = await api.PilotsAsync(accessToken, CancellationToken.None);
         }
         catch
         {

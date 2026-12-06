@@ -496,9 +496,6 @@ public sealed class GroupLaunchTests : IDisposable
         public Task<IReadOnlyList<PilotReply>> PilotsAsync(string accessToken, CancellationToken cancellation = default) =>
             Task.FromResult<IReadOnlyList<PilotReply>>([]);
 
-        public Task<byte[]?> PilotPortraitAsync(long pilotId, string accessToken, CancellationToken cancellation = default) =>
-            Task.FromResult<byte[]?>(null);
-
         public void Dispose() { }
     }
 
