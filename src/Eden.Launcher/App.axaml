@@ -36,6 +36,9 @@
       <Setter Property="Foreground" Value="#08151C" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
+    <Style Selector="Button.primary:pointerover">
+      <Setter Property="Background" Value="#8FE3E8" />
+    </Style>
     <Style Selector="Border.card">
       <Setter Property="Background" Value="#101927" />
       <Setter Property="BorderBrush" Value="#22324A" />
