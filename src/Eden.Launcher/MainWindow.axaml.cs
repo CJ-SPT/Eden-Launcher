@@ -104,17 +104,28 @@ public sealed partial class MainWindow : Window
         return result.Count == 1 ? result[0].TryGetLocalPath() : null;
     }
 
+    private DateTime _lastClickTime;
+    private SavedAccount? _lastClickedAccount;
+
     private void OnAccountCardDoubleTapped(object? sender, PointerPressedEventArgs args)
     {
-        if (args.ClickCount != 2 || DataContext is not MainViewModel viewModel || sender is not Border border)
+        if (DataContext is not MainViewModel viewModel || sender is not Border border || border.DataContext is not SavedAccount account)
         {
             return;
         }
 
-        if (border.DataContext is SavedAccount account)
+        var now = DateTime.UtcNow;
+        if (_lastClickedAccount == account && (now - _lastClickTime).TotalMilliseconds < 500)
         {
+            // Double click detected
+            _lastClickedAccount = null;
             viewModel.SelectedAccount = account;
             viewModel.PrimaryActionCommand.Execute(null);
+        }
+        else
+        {
+            _lastClickedAccount = account;
+            _lastClickTime = now;
         }
     }
 }
