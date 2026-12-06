@@ -184,6 +184,39 @@ public sealed class GroupLaunchTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task GroupLaunchUsesEachAccountsDefaultPilotId()
+    {
+        // Seed pilots BEFORE sign-in so LoadPilotsAsync populates account.Pilots
+        _api.PilotsResult =
+        [
+            new PilotReply(100, "Pilot1-Char1", "Alpha", null),
+            new PilotReply(101, "Pilot1-Char2", "Alpha", null),
+            new PilotReply(200, "Pilot2-Char1", "Alpha", null),
+        ];
+
+        var model = await CreateAsync(members: [1, 2]);
+        model.UserName = "Pilot1";
+        model.Password = "secret";
+        model.RememberMe = false;
+        await model.AccountCommand.ExecuteAsync(null);
+        _credentials.Write(model.ApiAddress, "Pilot2", "refresh-2");
+
+        var pilot1 = model.Accounts.Single(a => a.AccountId == 1);
+        var pilot2 = model.Accounts.Single(a => a.AccountId == 2);
+        // Both accounts see the same pilot roster from the API
+        pilot1.Pilots = _api.PilotsResult;
+        pilot2.Pilots = _api.PilotsResult;
+        // pilot1 selects slot 1 (second pilot), pilot2 leaves unset (defaults to slot 0)
+        pilot1.DefaultPilotId = 101;
+
+        await model.LaunchGroupCommand.ExecuteAsync(null);
+
+        Assert.Equal(new long[] { 1, 2 }, _launcher.Launched);
+        Assert.Equal(101L, _launcher.LaunchedPilotIds[1]); // pilot 101 selected
+        Assert.Equal(100L, _launcher.LaunchedPilotIds[2]); // default to first pilot (PilotId=100)
+    }
+
+    [AvaloniaFact]
     public async Task MissingCredentialsAndFailedAccountsDoNotPreventOtherMembersLaunching()
     {
         var model = await CreateAsync(members: [1, 2, 3, 99]);
@@ -394,6 +427,7 @@ public sealed class GroupLaunchTests : IDisposable
         public HashSet<long> Running { get; } = [];
         public HashSet<long> FailLaunch { get; } = [];
         public List<long> Launched { get; } = [];
+        public Dictionary<long, long?> LaunchedPilotIds { get; } = [];
         public List<LogLiteOptions?> LogLiteSettings { get; } = [];
         public Action? AfterLaunch { get; set; }
         public int RunningCount => Running.Count;
@@ -408,7 +442,8 @@ public sealed class GroupLaunchTests : IDisposable
             LaunchReply launch,
             string? certificateAuthorityPath,
             CancellationToken cancellation,
-            LogLiteOptions? logLite = null
+            LogLiteOptions? logLite = null,
+            long? pilotId = null
         )
         {
             Assert.Equal("ticket-" + session.AccountId, launch.Ticket);
@@ -418,6 +453,7 @@ public sealed class GroupLaunchTests : IDisposable
             }
             Running.Add(session.AccountId);
             Launched.Add(session.AccountId);
+            LaunchedPilotIds[session.AccountId] = pilotId;
             LogLiteSettings.Add(logLite);
             Changed?.Invoke();
             AfterLaunch?.Invoke();
@@ -434,6 +470,7 @@ public sealed class GroupLaunchTests : IDisposable
         public HashSet<long> RejectNextAccess { get; } = [];
         public HashSet<long> TimeoutTickets { get; } = [];
         public Dictionary<long, Exception> ReplyErrors { get; } = [];
+        public List<PilotReply> PilotsResult { get; set; } = [];
         public long SignInExpiresAt { get; set; } = long.MaxValue;
         public string? SignedOutAccess { get; private set; }
         public Action<CancellationToken>? BeforeTicket { get; set; }
@@ -494,7 +531,7 @@ public sealed class GroupLaunchTests : IDisposable
         }
 
         public Task<IReadOnlyList<PilotReply>> PilotsAsync(string accessToken, CancellationToken cancellation = default) =>
-            Task.FromResult<IReadOnlyList<PilotReply>>([]);
+            Task.FromResult<IReadOnlyList<PilotReply>>(PilotsResult);
 
         public void Dispose() { }
     }

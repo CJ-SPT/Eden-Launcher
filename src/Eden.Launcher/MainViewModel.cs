@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -532,6 +533,12 @@ public partial class MainViewModel : ObservableObject
         await SaveSettingsAsync(profile, _savedAccounts.ToArray());
     }
 
+    /// <summary>
+    /// Saves all launcher settings including per-account default pilot selections.
+    /// Called when a pilot is selected so the choice persists across restarts.
+    /// </summary>
+    public Task SaveSettingsAsync() => SaveCoreAsync();
+
     private async Task SaveSettingsAsync(ServerProfile profile, IReadOnlyList<SavedAccount> accounts)
     {
         int index = Servers.IndexOf(SelectedServer!);
@@ -588,17 +595,27 @@ public partial class MainViewModel : ObservableObject
         Password = "";
         ConfirmPassword = "";
         DeveloperCode = "";
-        var account = new SavedAccount(SelectedServer!.Id, session.AccountId, session.UserName, session.Developer);
-        await LoadPilotsAsync(account, session.AccessToken);
         var savedIndex = _savedAccounts.FindIndex(saved =>
-            saved.ServerProfileId == account.ServerProfileId && saved.AccountId == account.AccountId
+            saved.ServerProfileId == SelectedServer!.Id && saved.AccountId == session.AccountId
         );
+        SavedAccount account;
         if (savedIndex >= 0)
         {
+            // Preserve the saved account's DefaultPilotId and Pilots; only refresh
+            // the mutable session fields. Creating a new record here would discard
+            // the pilot preselection the user chose.
+            account = _savedAccounts[savedIndex] with
+            {
+                UserName = session.UserName,
+                Developer = session.Developer,
+            };
+            await LoadPilotsAsync(account, session.AccessToken);
             _savedAccounts[savedIndex] = account;
         }
         else
         {
+            account = new SavedAccount(SelectedServer!.Id, session.AccountId, session.UserName, session.Developer);
+            await LoadPilotsAsync(account, session.AccessToken);
             _savedAccounts.Add(account);
         }
         var old = Accounts.FirstOrDefault(saved => saved.AccountId == account.AccountId);
@@ -739,8 +756,17 @@ public partial class MainViewModel : ObservableObject
         });
 
     [RelayCommand(CanExecute = nameof(CanPlay))]
-    private Task PlayAsync() =>
-        RunAsync(async cancellation =>
+    private Task PlayAsync() => LaunchGameAsync(pilotId: accountWithDefaultPilot());
+
+    private long? accountWithDefaultPilot()
+    {
+        var account = SelectedAccount ?? throw new InvalidOperationException("Choose an account before launching the game.");
+        return account.DefaultPilotId ?? account.Pilots.FirstOrDefault()?.PilotId;
+    }
+
+    private async Task LaunchGameAsync(long? pilotId)
+    {
+        await RunAsync(async cancellation =>
         {
             string address = ApiAddress;
             string authority = CertificateAuthorityPath.Trim();
@@ -772,10 +798,22 @@ public partial class MainViewModel : ObservableObject
                 Status = "Checking server skill updates…";
             }
             launch = await ClientSkillArchive.DownloadForLaunchAsync(api, root, server, current, launch, cancellation);
-            await _launcher.LaunchAsync(root, server, current, launch, authority, cancellation, logLite);
+            await _launcher.LaunchAsync(root, server, current, launch, authority, cancellation, logLite, pilotId);
             RunningCount = _launcher.RunningCount;
             Status = "Game launched. Fly safe.";
         });
+    }
+
+    /// <summary>
+    /// Launches the selected account without preselecting a pilot
+    /// (no /autoSelectCharacter argument is sent to the client).
+    /// </summary>
+    public Task LaunchWithoutPreselectionAsync() => LaunchGameAsync(null);
+
+    /// <summary>
+    /// Launches the selected account with the specified pilot preselected.
+    /// </summary>
+    public Task LaunchWithPilotAsync(long pilotId) => LaunchGameAsync(pilotId);
 
     [RelayCommand]
     private void Cancel() => _operation?.Cancel();

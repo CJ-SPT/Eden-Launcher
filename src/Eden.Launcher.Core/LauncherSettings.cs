@@ -54,6 +54,21 @@ public sealed record SavedAccount(string ServerProfileId, long AccountId, string
         }
     }
 
+    private long? _defaultPilotId;
+
+    public long? DefaultPilotId
+    {
+        get => _defaultPilotId;
+        set
+        {
+            if (_defaultPilotId != value)
+            {
+                _defaultPilotId = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DefaultPilotId)));
+            }
+        }
+    }
+
     public event PropertyChangedEventHandler? PropertyChanged;
 }
 
