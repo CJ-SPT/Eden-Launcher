@@ -203,6 +203,41 @@ public sealed class ViewModelTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public async Task PilotsRenderOnTheAccountCard()
+    {
+        var api = new Api { PilotsResult = [new PilotReply(1, "Ace", "Alpha", null), new PilotReply(2, "Nova", "Alpha", null)] };
+        var credentials = new Credentials();
+        var model = Create(api, credentials);
+        await model.InitializeAsync();
+        model.UserName = "Developer";
+        model.Password = "secret";
+        model.ConfirmPassword = model.Password;
+        model.RememberMe = true;
+        await model.AccountCommand.ExecuteAsync(null);
+        Assert.True(model.IsSignedIn);
+        Assert.Equal(1, api.PilotsCalls);
+        Assert.Equal("access", api.PilotsAccessToken);
+        Assert.Equal(2, model.Accounts.Single().Pilots.Count);
+
+        var window = new MainWindow { DataContext = model };
+        window.Show();
+        try
+        {
+            var accounts = window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Classes.Contains("accounts"));
+            Assert.Single(accounts.Items);
+            var itemsControl = window
+                .GetVisualDescendants()
+                .OfType<ItemsControl>()
+                .Single(ic => ic.ItemsSource == model.Accounts.Single().Pilots);
+            Assert.Equal(2, itemsControl.Items.Count);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -704,6 +739,9 @@ public sealed class ViewModelTests
         public int SignInCalls { get; private set; }
         public string? LaunchedAccess { get; private set; }
         public List<string> LaunchAttempts { get; } = [];
+        public List<PilotReply> PilotsResult { get; set; } = [];
+        public int PilotsCalls { get; private set; }
+        public string? PilotsAccessToken { get; private set; }
         public static ServerReply Server => new("test", "Test", 1, ClientBuild.Number, "localhost:26000", "http://localhost:26001");
 
         public Task<ServerReply> ServerAsync(CancellationToken cancellation = default) =>
@@ -756,6 +794,13 @@ public sealed class ViewModelTests
             }
             LaunchedAccess = accessToken;
             return Task.FromResult(new LaunchReply("ticket", long.MaxValue, "manifest"));
+        }
+
+        public Task<IReadOnlyList<PilotReply>> PilotsAsync(string accessToken, CancellationToken cancellation = default)
+        {
+            PilotsCalls++;
+            PilotsAccessToken = accessToken;
+            return Task.FromResult<IReadOnlyList<PilotReply>>(PilotsResult);
         }
 
         public void Dispose() { }

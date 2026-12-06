@@ -493,6 +493,9 @@ public sealed class GroupLaunchTests : IDisposable
             return Task.FromResult(new LaunchReply("ticket-" + id, long.MaxValue, "manifest"));
         }
 
+        public Task<IReadOnlyList<PilotReply>> PilotsAsync(string accessToken, CancellationToken cancellation = default) =>
+            Task.FromResult<IReadOnlyList<PilotReply>>([]);
+
         public void Dispose() { }
     }
 

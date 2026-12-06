@@ -3,12 +3,20 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Eden.Launcher.Core;
 
 namespace Eden.Launcher;
 
 public sealed partial class MainWindow : Window
 {
-    public MainWindow() => InitializeComponent();
+    private DateTime _lastClickTime;
+    private SavedAccount? _lastClickedAccount;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        AddHandler(PointerPressedEvent, OnAccountCardDoubleTapped, handledEventsToo: true);
+    }
 
     private void DragWindow(object? sender, PointerPressedEventArgs args)
     {
@@ -101,5 +109,45 @@ public sealed partial class MainWindow : Window
     {
         var result = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = false });
         return result.Count == 1 ? result[0].TryGetLocalPath() : null;
+    }
+
+    private void OnAccountCardDoubleTapped(object? sender, PointerPressedEventArgs args)
+    {
+        if (DataContext is not MainViewModel viewModel)
+        {
+            return;
+        }
+
+        // Walk up the visual tree from the clicked element to find the account card
+        var element = args.Source as Avalonia.Controls.Control;
+        SavedAccount? account = null;
+        while (element != null)
+        {
+            if (element.DataContext is SavedAccount acc)
+            {
+                account = acc;
+                break;
+            }
+            element = element.Parent as Avalonia.Controls.Control;
+        }
+
+        if (account == null)
+        {
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        if (_lastClickedAccount == account && (now - _lastClickTime).TotalMilliseconds < 500)
+        {
+            // Double click detected
+            _lastClickedAccount = null;
+            viewModel.SelectedAccount = account;
+            viewModel.PrimaryActionCommand.Execute(null);
+        }
+        else
+        {
+            _lastClickedAccount = account;
+            _lastClickTime = now;
+        }
     }
 }

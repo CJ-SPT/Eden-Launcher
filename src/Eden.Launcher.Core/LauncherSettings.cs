@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Eden.Launcher.Core;
 
@@ -33,6 +34,22 @@ public sealed record SavedAccount(string ServerProfileId, long AccountId, string
             {
                 _isRunning = value;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsRunning)));
+            }
+        }
+    }
+
+    private IReadOnlyList<PilotReply> _pilots = [];
+
+    [JsonIgnore]
+    public IReadOnlyList<PilotReply> Pilots
+    {
+        get => _pilots;
+        set
+        {
+            if (!Equals(_pilots, value))
+            {
+                _pilots = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Pilots)));
             }
         }
     }
