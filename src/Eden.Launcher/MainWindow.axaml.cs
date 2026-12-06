@@ -305,6 +305,7 @@ public sealed partial class MainWindow : Window
                 _lastPilotClickTime = now;
                 account.DefaultPilotId = pilot.PilotId;
                 viewModel.SelectedAccount = account;
+                RefreshPilotHighlights(account);
             }
             args.Handled = true;
         }
