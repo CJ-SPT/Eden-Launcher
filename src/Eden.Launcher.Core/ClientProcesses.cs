@@ -15,7 +15,7 @@ public interface IClientLauncher
         string? certificateAuthorityPath,
         CancellationToken cancellation,
         LogLiteOptions? logLite = null,
-        long? pilotId = null
+        int? pilotSlot = null
     );
 }
 
@@ -48,7 +48,7 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
         string? certificateAuthorityPath,
         CancellationToken cancellation,
         LogLiteOptions? logLite = null,
-        long? pilotId = null
+        int? pilotSlot = null
     )
     {
         root = ClientInstallation.Canonical(root);
@@ -128,7 +128,7 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
                 }
                 relay = new GatewayRelay(new Uri(server.GatewayAddress), certificateAuthorityPath);
                 var process =
-                    Process.Start(CreateStartInfo(root, server, session, launch.Ticket, relay.Address, pilotId))
+                    Process.Start(CreateStartInfo(root, server, session, launch.Ticket, relay.Address, pilotSlot))
                     ?? throw new IOException("The game client could not start.");
                 var running = new RunningClient(process, root, server.ServerId, session.AccountId, relay);
                 _clients.Add(running);
@@ -161,7 +161,7 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
         SessionReply session,
         string ticket,
         string gateway,
-        long? pilotId = null
+        int? pilotSlot = null
     )
     {
         var endpoint = GameEndpoint.Parse(server.GameAddress);
@@ -178,9 +178,9 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
             "/noCrashReportUpload",
             "/ssoToken=" + ticket,
         };
-        if (pilotId is { } id)
+        if (pilotSlot is { } slot && slot >= 0)
         {
-            arguments.Add("/autoSelectCharacter=" + id);
+            arguments.Add("/autoSelectCharacter=" + slot);
         }
         foreach (string argument in arguments)
         {

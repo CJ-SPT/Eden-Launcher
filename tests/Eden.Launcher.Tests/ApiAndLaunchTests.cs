@@ -170,7 +170,7 @@ public sealed class ApiAndLaunchTests
     }
 
     [Fact]
-    public void LaunchArgumentsIncludeAutoSelectCharacterWhenPilotIdIsSet()
+    public void LaunchArgumentsIncludeAutoSelectCharacterWhenPilotSlotIsSet()
     {
         string temporary = Directory.CreateTempSubdirectory("eden-launch-pilot-").FullName;
         try
@@ -182,10 +182,15 @@ public sealed class ApiAndLaunchTests
             File.WriteAllText(Path.Combine(prefix, "user.reg"), "");
             var server = new ServerReply("test-server", "Test", 1, ClientBuild.Number, "127.0.0.1:26100", "http://127.0.0.1:26101");
             var account = new SessionReply(1000003, "Pilot", "secret", 1, null);
-            var start = ClientProcesses.CreateStartInfo(root, server, account, "ticket", "127.0.0.1:12345", pilotId: 42);
-            Assert.Contains("/autoSelectCharacter=42", start.ArgumentList);
+            var start = ClientProcesses.CreateStartInfo(root, server, account, "ticket", "127.0.0.1:12345", pilotSlot: 1);
+            Assert.Contains("/autoSelectCharacter=1", start.ArgumentList);
             var noPilot = ClientProcesses.CreateStartInfo(root, server, account, "ticket", "127.0.0.1:12345");
             Assert.DoesNotContain(noPilot.ArgumentList, argument => argument.StartsWith("/autoSelectCharacter=", StringComparison.Ordinal));
+            var negative = ClientProcesses.CreateStartInfo(root, server, account, "ticket", "127.0.0.1:12345", pilotSlot: -1);
+            Assert.DoesNotContain(
+                negative.ArgumentList,
+                argument => argument.StartsWith("/autoSelectCharacter=", StringComparison.Ordinal)
+            );
         }
         finally
         {

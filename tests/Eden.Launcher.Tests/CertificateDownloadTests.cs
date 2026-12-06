@@ -160,7 +160,7 @@ public sealed class CertificateDownloadTests
             string? certificateAuthorityPath,
             CancellationToken cancellation,
             LogLiteOptions? logLite = null,
-            long? pilotId = null
+            int? pilotSlot = null
         ) => throw new NotSupportedException();
     }
 }
