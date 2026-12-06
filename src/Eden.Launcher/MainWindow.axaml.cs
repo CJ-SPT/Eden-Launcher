@@ -209,7 +209,7 @@ public sealed partial class MainWindow : Window
             {
                 border.Background =
                     pilot.PilotId == pilotId
-                        ? new SolidColorBrush(Color.Parse("#3E5C6E"))
+                        ? new SolidColorBrush(Color.Parse("#59C7CF"))
                         : new SolidColorBrush(Color.Parse("Transparent"));
             }
         }

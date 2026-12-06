@@ -16,7 +16,7 @@ public sealed class DefaultPilotBackgroundConverter : IValueConverter
     {
         if (value is long pilotId && parameter is long defaultPilotId && pilotId == defaultPilotId)
         {
-            return new SolidColorBrush(Color.Parse("#1B3036"));
+            return new SolidColorBrush(Color.Parse("#59C7CF"));
         }
         return new SolidColorBrush(Color.Parse("Transparent"));
     }
