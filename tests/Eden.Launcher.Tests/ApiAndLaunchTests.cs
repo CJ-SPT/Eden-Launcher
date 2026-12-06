@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.Sockets;
@@ -80,6 +81,31 @@ public sealed class ApiAndLaunchTests
             })
         );
         await Assert.ThrowsAsync<InvalidDataException>(() => api.ServerAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task PilotsAsyncCallsPilotsEndpointWithBearerToken()
+    {
+        string? capturedToken = null;
+        using var api = new LauncherApiClient(
+            "http://localhost:26002",
+            new Handler(request =>
+            {
+                capturedToken = request.Headers.Authorization?.Parameter;
+                Assert.Equal("/api/v1/accounts/current/pilots", request.RequestUri!.AbsolutePath);
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(
+                        new[] { new PilotReply(1, "Ace", "Alpha", null), new PilotReply(2, "Nova", "Alpha", null) }
+                    ),
+                };
+            })
+        );
+        var pilots = await api.PilotsAsync("access-token-123", TestContext.Current.CancellationToken);
+        Assert.Equal("access-token-123", capturedToken);
+        Assert.Equal(2, pilots.Count);
+        Assert.Equal("Ace", pilots.ElementAt(0).Name);
+        Assert.Equal("Nova", pilots.ElementAt(1).Name);
     }
 
     [Theory]

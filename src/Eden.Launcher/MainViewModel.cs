@@ -585,6 +585,7 @@ public partial class MainViewModel : ObservableObject
         ConfirmPassword = "";
         DeveloperCode = "";
         var account = new SavedAccount(SelectedServer!.Id, session.AccountId, session.UserName, session.Developer);
+        await LoadPilotsAsync(account, session.AccessToken);
         _savedAccounts.RemoveAll(saved => saved.ServerProfileId == account.ServerProfileId && saved.AccountId == account.AccountId);
         _savedAccounts.Add(account);
         var old = Accounts.FirstOrDefault(saved => saved.AccountId == account.AccountId);
@@ -607,6 +608,35 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(HasAccounts));
         OnPropertyChanged(nameof(ShowFirstAccountHint));
         await SaveCoreAsync();
+    }
+
+    private async Task LoadPilotsAsync(SavedAccount account, string accessToken)
+    {
+        try
+        {
+            using var api = _apiFactory(ApiAddress, CertificateAuthorityPath.Trim());
+            var pilots = await api.PilotsAsync(accessToken, CancellationToken.None);
+            var withPortraits = new List<PilotReply>();
+            foreach (var pilot in pilots)
+            {
+                try
+                {
+                    var portrait = await api.PilotPortraitAsync(pilot.PilotId, accessToken, CancellationToken.None);
+                    withPortraits.Add(pilot with { Portrait = portrait });
+                }
+                catch
+                {
+                    // Portrait fetch is supplementary; a failure must not block sign-in.
+                    withPortraits.Add(pilot);
+                }
+            }
+            account.Pilots = withPortraits;
+        }
+        catch
+        {
+            // Pilots are supplementary; a failure must not block sign-in.
+            account.Pilots = [];
+        }
     }
 
     [RelayCommand]

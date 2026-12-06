@@ -53,6 +53,8 @@
   </Window.Styles>
   <Window.Resources>
     <converters:BoolToBrushConverter x:Key="BoolToBrushConverter" />
+    <converters:CloneGradeConverter x:Key="CloneGradeConverter" />
+    <converters:ByteToImageConverter x:Key="ByteToImageConverter" />
   </Window.Resources>
   <Grid RowDefinitions="52,*,50" ColumnDefinitions="72,*">
     <Border Grid.ColumnSpan="2" Background="#111111">
@@ -200,8 +202,41 @@
                         />
                       </Border>
                       <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding UserName}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding UserName}" FontWeight="Bold" FontSize="14" TextTrimming="CharacterEllipsis" />
                         <TextBlock Text="{Binding Caption}" Classes="muted" FontSize="10" />
+                        <ItemsControl ItemsSource="{Binding Pilots}" Margin="0,2,0,0">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="core:PilotReply">
+                              <StackPanel Spacing="2" Margin="0,0,0,4">
+                                <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="8" VerticalAlignment="Center">
+                                  <Image
+                                    Source="{Binding Portrait, Converter={StaticResource ByteToImageConverter}}"
+                                    Width="44"
+                                    Height="44"
+                                    VerticalAlignment="Center"
+                                    HorizontalAlignment="Left"
+                                  />
+                                  <TextBlock
+                                    Text="{Binding Name}"
+                                    FontWeight="Bold"
+                                    FontSize="12"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Center"
+                                    TextTrimming="CharacterEllipsis"
+                                  />
+                                  <TextBlock
+                                    Text="{Binding CloneGrade, Converter={StaticResource CloneGradeConverter}}"
+                                    Classes="muted"
+                                    FontSize="10"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                  />
+                                </Grid>
+                                <TextBlock Text="{Binding Location}" Classes="muted" FontSize="9" TextWrapping="Wrap" Margin="0,2,0,0" />
+                              </StackPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                       </StackPanel>
                     </Grid>
                   </Border>

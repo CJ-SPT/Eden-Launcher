@@ -13,6 +13,8 @@ public interface ILauncherApiClient : IDisposable
     Task<AccountReply> RegisterAsync(AccountRequest request, CancellationToken cancellation = default);
     Task<SessionReply> SignInAsync(SignInRequest request, CancellationToken cancellation = default);
     Task<SessionReply> RefreshAsync(string refreshToken, CancellationToken cancellation = default);
+    Task<IReadOnlyList<PilotReply>> PilotsAsync(string accessToken, CancellationToken cancellation = default);
+    Task<byte[]?> PilotPortraitAsync(long pilotId, string accessToken, CancellationToken cancellation = default);
     Task SignOutAsync(string accessToken, CancellationToken cancellation = default);
     Task<LaunchReply> LaunchAsync(string accessToken, LaunchRequest request, CancellationToken cancellation = default);
     Task<byte[]> SkillArchiveAsync(string accessToken, SkillClientPackage package, CancellationToken cancellation = default) =>
@@ -99,6 +101,34 @@ public sealed class LauncherApiClient : ILauncherApiClient
             null,
             cancellation
         );
+
+    public Task<IReadOnlyList<PilotReply>> PilotsAsync(string accessToken, CancellationToken cancellation = default) =>
+        SendAsync<IReadOnlyList<PilotReply>>(HttpMethod.Get, "accounts/current/pilots", null, accessToken, cancellation);
+
+    public async Task<byte[]?> PilotPortraitAsync(long pilotId, string accessToken, CancellationToken cancellation = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "api/v1/pilots/" + pilotId + "/portrait");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        using var response = await _http.SendAsync(request, cancellation);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+        if (!response.IsSuccessStatusCode)
+        {
+            ApiError? error = null;
+            try
+            {
+                error = await response.Content.ReadFromJsonAsync<ApiError>(cancellation);
+            }
+            catch (JsonException)
+            {
+                // Proxies may return HTML. Do not expose their body or request credentials.
+            }
+            throw new LauncherApiException(error?.Code ?? "server_error", error?.Message ?? $"Server returned {(int)response.StatusCode}.");
+        }
+        return await response.Content.ReadAsByteArrayAsync(cancellation);
+    }
 
     public async Task SignOutAsync(string accessToken, CancellationToken cancellation = default) =>
         _ = await SendAsync<object>(HttpMethod.Delete, "sessions/current", null, accessToken, cancellation);
