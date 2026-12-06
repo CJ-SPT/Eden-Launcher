@@ -203,7 +203,11 @@ public partial class MainViewModel : ObservableObject
         _loading = false;
         ResetConnection();
         Accounts.Clear();
-        foreach (var account in _savedAccounts.Where(account => account.ServerProfileId == value.Id))
+        foreach (
+            var account in _savedAccounts
+                .Where(account => account.ServerProfileId == value.Id)
+                .OrderBy(account => account.UserName, StringComparer.OrdinalIgnoreCase)
+        )
         {
             Accounts.Add(account);
         }
@@ -586,17 +590,40 @@ public partial class MainViewModel : ObservableObject
         DeveloperCode = "";
         var account = new SavedAccount(SelectedServer!.Id, session.AccountId, session.UserName, session.Developer);
         await LoadPilotsAsync(account, session.AccessToken);
-        _savedAccounts.RemoveAll(saved => saved.ServerProfileId == account.ServerProfileId && saved.AccountId == account.AccountId);
-        _savedAccounts.Add(account);
+        var savedIndex = _savedAccounts.FindIndex(saved =>
+            saved.ServerProfileId == account.ServerProfileId && saved.AccountId == account.AccountId
+        );
+        if (savedIndex >= 0)
+        {
+            _savedAccounts[savedIndex] = account;
+        }
+        else
+        {
+            _savedAccounts.Add(account);
+        }
         var old = Accounts.FirstOrDefault(saved => saved.AccountId == account.AccountId);
         _selectingAccount = true;
         try
         {
             if (old is not null)
             {
-                Accounts.Remove(old);
+                var index = Accounts.IndexOf(old);
+                Accounts.RemoveAt(index);
+                Accounts.Insert(index, account);
             }
-            Accounts.Add(account);
+            else
+            {
+                var insertIndex = Accounts.Count;
+                for (var i = 0; i < Accounts.Count; i++)
+                {
+                    if (string.Compare(account.UserName, Accounts[i].UserName, StringComparison.OrdinalIgnoreCase) < 0)
+                    {
+                        insertIndex = i;
+                        break;
+                    }
+                }
+                Accounts.Insert(insertIndex, account);
+            }
             SelectedAccount = account;
         }
         finally
