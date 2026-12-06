@@ -750,8 +750,17 @@ public partial class MainViewModel : ObservableObject
         });
 
     [RelayCommand(CanExecute = nameof(CanPlay))]
-    private Task PlayAsync() =>
-        RunAsync(async cancellation =>
+    private Task PlayAsync() => LaunchGameAsync(pilotId: accountWithDefaultPilot());
+
+    private long? accountWithDefaultPilot()
+    {
+        var account = SelectedAccount ?? throw new InvalidOperationException("Choose an account before launching the game.");
+        return account.DefaultPilotId ?? account.Pilots.FirstOrDefault()?.PilotId;
+    }
+
+    private async Task LaunchGameAsync(long? pilotId)
+    {
+        await RunAsync(async cancellation =>
         {
             string address = ApiAddress;
             string authority = CertificateAuthorityPath.Trim();
@@ -783,14 +792,22 @@ public partial class MainViewModel : ObservableObject
                 Status = "Checking server skill updates…";
             }
             launch = await ClientSkillArchive.DownloadForLaunchAsync(api, root, server, current, launch, cancellation);
-            // Pass the pilot ID directly: the client resolves by character ID first,
-            // which is unambiguous regardless of roster ordering. Defaults to the
-            // first pilot when no pilot is explicitly selected.
-            long? pilotId = account.DefaultPilotId ?? account.Pilots.FirstOrDefault()?.PilotId;
             await _launcher.LaunchAsync(root, server, current, launch, authority, cancellation, logLite, pilotId);
             RunningCount = _launcher.RunningCount;
             Status = "Game launched. Fly safe.";
         });
+    }
+
+    /// <summary>
+    /// Launches the selected account without preselecting a pilot
+    /// (no /autoSelectCharacter argument is sent to the client).
+    /// </summary>
+    public Task LaunchWithoutPreselectionAsync() => LaunchGameAsync(null);
+
+    /// <summary>
+    /// Launches the selected account with the specified pilot preselected.
+    /// </summary>
+    public Task LaunchWithPilotAsync(long pilotId) => LaunchGameAsync(pilotId);
 
     [RelayCommand]
     private void Cancel() => _operation?.Cancel();

@@ -13,6 +13,8 @@ public sealed partial class MainWindow : Window
 {
     private DateTime _lastClickTime;
     private SavedAccount? _lastClickedAccount;
+    private DateTime _lastPilotClickTime;
+    private PilotReply? _lastClickedPilot;
 
     public MainWindow()
     {
@@ -113,7 +115,7 @@ public sealed partial class MainWindow : Window
         return result.Count == 1 ? result[0].TryGetLocalPath() : null;
     }
 
-    private void OnAccountCardDoubleTapped(object? sender, PointerPressedEventArgs args)
+    private async void OnAccountCardDoubleTapped(object? sender, PointerPressedEventArgs args)
     {
         if (args.Handled)
         {
@@ -145,10 +147,10 @@ public sealed partial class MainWindow : Window
         var now = DateTime.UtcNow;
         if (_lastClickedAccount == account && (now - _lastClickTime).TotalMilliseconds < 500)
         {
-            // Double click detected
+            // Double click detected: launch the account without preselecting a pilot
             _lastClickedAccount = null;
             viewModel.SelectedAccount = account;
-            viewModel.PrimaryActionCommand.Execute(null);
+            await viewModel.LaunchWithoutPreselectionAsync();
         }
         else
         {
@@ -157,7 +159,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnPilotSelected(object? sender, PointerPressedEventArgs args)
+    private async void OnPilotSelected(object? sender, PointerPressedEventArgs args)
     {
         if (DataContext is not MainViewModel viewModel || sender is not Border pilotRow)
         {
@@ -187,9 +189,22 @@ public sealed partial class MainWindow : Window
 
         if (account is not null)
         {
-            account.DefaultPilotId = pilot.PilotId;
-            viewModel.SelectedAccount = account;
-            RefreshPilotHighlights(account);
+            var now = DateTime.UtcNow;
+            if (_lastClickedPilot == pilot && (now - _lastPilotClickTime).TotalMilliseconds < 500)
+            {
+                // Double click detected: launch with this pilot preselected
+                _lastClickedPilot = null;
+                viewModel.SelectedAccount = account;
+                await viewModel.LaunchWithPilotAsync(pilot.PilotId);
+            }
+            else
+            {
+                _lastClickedPilot = pilot;
+                _lastPilotClickTime = now;
+                account.DefaultPilotId = pilot.PilotId;
+                viewModel.SelectedAccount = account;
+                RefreshPilotHighlights(account);
+            }
             args.Handled = true;
         }
     }
