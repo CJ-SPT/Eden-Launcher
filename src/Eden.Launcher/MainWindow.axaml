@@ -181,7 +181,7 @@
               BorderThickness="0"
               MaxHeight="264"
               Padding="0"
-              IsEnabled="{Binding CanWork}"
+              IsEnabled="{Binding CanSelectAccount}"
               AutomationProperties.Name="Accounts"
             >
               <ListBox.ItemTemplate>

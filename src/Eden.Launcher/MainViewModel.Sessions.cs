@@ -4,6 +4,7 @@ namespace Eden.Launcher;
 
 public partial class MainViewModel
 {
+    private readonly Dictionary<string, Task<SessionReply?>> _pendingRefreshes = [];
     private CancellationTokenSource? _pilotLoadCancellation;
     private Task _pilotLoad = Task.CompletedTask;
 
@@ -63,10 +64,9 @@ public partial class MainViewModel
         string address = ApiAddress;
         string name = UserName;
         var account = Accounts.FirstOrDefault(saved => string.Equals(saved.UserName, name, StringComparison.OrdinalIgnoreCase));
-        using var api = _apiFactory(address, CertificateAuthorityPath.Trim());
         try
         {
-            var session = await RefreshRememberedSessionAsync(api, address, name, account?.AccountId, cancellation);
+            var session = await RefreshRememberedSessionAsync(address, name, account?.AccountId, cancellation);
             if (session is not null && ApiAddress == address && UserName == name)
             {
                 await AcceptSessionAsync(session);
@@ -102,43 +102,96 @@ public partial class MainViewModel
         }
     }
 
+    private static string RefreshKey(string address, string name) =>
+        LauncherApiClient.ParseEndpoint(address).AbsoluteUri.TrimEnd('/') + "\n" + name.Trim().ToUpperInvariant();
+
+    private void ForgetPendingRefresh(string address, string name) => _pendingRefreshes.Remove(RefreshKey(address, name));
+
     private async Task<SessionReply?> RefreshRememberedSessionAsync(
-        ILauncherApiClient api,
         string address,
         string name,
         long? accountId,
         CancellationToken cancellation
     )
     {
+        cancellation.ThrowIfCancellationRequested();
         if (string.IsNullOrEmpty(name))
         {
             return null;
         }
 
-        if (_credentials.Read(address, name) is not { } refresh)
+        string key = RefreshKey(address, name);
+        if (!_pendingRefreshes.TryGetValue(key, out var pending))
         {
-            return null;
+            var completion = new TaskCompletionSource<SessionReply?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            pending = completion.Task;
+            _pendingRefreshes.Add(key, pending);
+            // A refresh rotates the token. Let it finish once even if the account selection moves on.
+            _ = CompleteRefreshAsync(address, name, accountId, key, completion);
         }
-        SessionReply session;
-        try
-        {
-            session = await api.RefreshAsync(refresh, cancellation);
-        }
-        catch (LauncherApiException error) when (error.Code == "unauthorized")
-        {
-            _credentials.Write(address, name, null);
-            if (accountId is { } id)
-            {
-                _sessions.Remove(address + "\n" + id);
-            }
-            throw;
-        }
-        if (accountId is { } expected && session.AccountId != expected)
+        var session = await pending.WaitAsync(cancellation);
+        if (session is not null && accountId is { } expected && session.AccountId != expected)
         {
             throw new InvalidDataException("Remembered sign-in belongs to another account. Sign in again.");
         }
-        SaveSession(address, session);
         return session;
+    }
+
+    private async Task CompleteRefreshAsync(
+        string address,
+        string name,
+        long? accountId,
+        string key,
+        TaskCompletionSource<SessionReply?> completion
+    )
+    {
+        bool StillPending() => _pendingRefreshes.GetValueOrDefault(key) == completion.Task;
+        try
+        {
+            if (_credentials.Read(address, name) is not { } refresh)
+            {
+                completion.SetResult(null);
+                return;
+            }
+            using var api = _apiFactory(address, CertificateAuthorityPath.Trim());
+            SessionReply session;
+            try
+            {
+                session = await api.RefreshAsync(refresh);
+            }
+            catch (LauncherApiException error) when (error.Code == "unauthorized" && StillPending())
+            {
+                _credentials.Write(address, name, null);
+                if (accountId is { } id)
+                {
+                    _sessions.Remove(address + "\n" + id);
+                }
+                throw;
+            }
+            if (!StillPending())
+            {
+                completion.SetResult(null);
+                return;
+            }
+            if (accountId is { } expected && session.AccountId != expected)
+            {
+                throw new InvalidDataException("Remembered sign-in belongs to another account. Sign in again.");
+            }
+            SaveSession(address, session);
+            completion.SetResult(session);
+        }
+        catch (Exception error)
+        {
+            completion.SetException(error);
+            _ = completion.Task.Exception;
+        }
+        finally
+        {
+            if (StillPending())
+            {
+                _pendingRefreshes.Remove(key);
+            }
+        }
     }
 
     private async Task<(SessionReply Session, LaunchReply Launch)?> RequestLaunchAsync(
@@ -164,7 +217,7 @@ public partial class MainViewModel
         SessionReply? renewed;
         try
         {
-            renewed = await RefreshRememberedSessionAsync(api, address, account.UserName, account.AccountId, cancellation);
+            renewed = await RefreshRememberedSessionAsync(address, account.UserName, account.AccountId, cancellation);
         }
         catch (LauncherApiException error) when (error.Code == "unauthorized")
         {

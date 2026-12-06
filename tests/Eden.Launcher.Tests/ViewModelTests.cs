@@ -294,6 +294,63 @@ public sealed class ViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task SlowRememberedSignInDoesNotBlockSwitchingToAnotherAccount()
+    {
+        var api = new Api { SessionExpiry = 0 };
+        var model = Create(api, new Credentials());
+        await model.InitializeAsync();
+        model.UserName = "Developer";
+        await model.AccountCommand.ExecuteAsync(null);
+        var developer = model.Accounts.Single();
+        model.OpenAccountCommand.Execute(null);
+        model.UserName = "Other";
+        api.SignInAccountId++;
+        api.SessionExpiry = long.MaxValue;
+        await model.AccountCommand.ExecuteAsync(null);
+        var other = model.SelectedAccount;
+
+        var refresh = new TaskCompletionSource<SessionReply>();
+        api.PendingRefresh = refresh.Task;
+        var window = new MainWindow { DataContext = model };
+        window.Show();
+        try
+        {
+            var accounts = window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Classes.Contains("accounts"));
+            accounts.SelectedItem = developer;
+            Assert.Equal("Developer", model.SelectedAccountName);
+            Assert.True(accounts.IsEnabled);
+            Assert.False(model.IsSignedIn);
+
+            accounts.SelectedItem = other;
+            Assert.Same(other, model.SelectedAccount);
+            Assert.True(model.IsSignedIn);
+            Assert.Equal("Other", model.UserName);
+            Assert.False(refresh.Task.IsCompleted);
+
+            accounts.SelectedItem = developer;
+            Assert.True(accounts.IsEnabled);
+            accounts.SelectedItem = other;
+            Assert.True(model.IsSignedIn);
+            Assert.Equal(1, api.RefreshCalls);
+
+            refresh.SetResult(new(developer.AccountId, developer.UserName, "renewed-access", long.MaxValue, "rotated-refresh", true));
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            Assert.Same(other, model.SelectedAccount);
+            Assert.Equal("Other", model.UserName);
+
+            accounts.SelectedItem = developer;
+            Assert.True(model.IsSignedIn);
+            Assert.Equal("renewed-access", api.PilotsAccessToken);
+            Assert.Equal(1, api.RefreshCalls);
+        }
+        finally
+        {
+            refresh.TrySetCanceled();
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task PlayUsesDefaultPilotIdWhenSet()
     {
         string root = Directory.CreateTempSubdirectory("eden-launch-").FullName;
@@ -909,6 +966,7 @@ public sealed class ViewModelTests
         public Task<ServerReply>? PendingServer { get; set; }
         public Exception? ServerError { get; set; }
         public bool RejectRefresh { get; set; }
+        public Task<SessionReply>? PendingRefresh { get; set; }
         public bool RejectNextAccess { get; set; }
         public long SessionExpiry { get; set; } = long.MaxValue;
         public int RefreshCalls { get; private set; }
@@ -946,7 +1004,8 @@ public sealed class ViewModelTests
             RefreshCalls++;
             return RejectRefresh
                 ? Task.FromException<SessionReply>(new LauncherApiException("unauthorized", "expired"))
-                : Task.FromResult(new SessionReply(1000003, "Developer", "access-renewed", SessionExpiry, "refresh", true));
+                : PendingRefresh
+                    ?? Task.FromResult(new SessionReply(1000003, "Developer", "access-renewed", SessionExpiry, "refresh", true));
         }
 
         public async Task SignOutAsync(string accessToken, CancellationToken cancellation = default)

@@ -27,6 +27,8 @@ public partial class MainViewModel : ObservableObject
     private readonly List<SavedAccount> _savedAccounts = [];
     private readonly Dictionary<string, SessionReply> _sessions = [];
     private bool _selectingAccount;
+    private bool _switchingAccount;
+    private CancellationTokenSource? _accountSelectionChanged;
     private SavedAccount? _accountBeforeAdd;
 
     public ObservableCollection<ServerProfile> Servers { get; } = [];
@@ -43,7 +45,7 @@ public partial class MainViewModel : ObservableObject
     public bool HasAccounts => Accounts.Count > 0;
     public bool HasSelectedAccount => SelectedAccount is not null;
     public string SignOutLabel => IsSignedIn ? "Sign out" : "Remove account";
-    public string SelectedAccountName => IsSignedIn ? UserName : "Your universe awaits";
+    public string SelectedAccountName => SelectedAccount?.UserName ?? (IsSignedIn ? UserName : "Your universe awaits");
     public string ReadyStatus => ClientReady ? "Ready to launch" : "Client setup required";
 
     [ObservableProperty]
@@ -130,6 +132,7 @@ public partial class MainViewModel : ObservableObject
     private int _runningCount;
     public bool CanPlay => !IsBusy && WorldReady && IsSignedIn && ClientReady;
     public bool CanWork => !IsBusy;
+    public bool CanSelectAccount => !IsBusy || _switchingAccount;
     public bool CanEditAccount => CanOpenAccount && !IsSignedIn;
     public bool ShowConfirmation => CreateAccount && !IsSignedIn;
     public bool ShowDeveloperCode => CreateAccount && DeveloperAccount && !IsSignedIn;
@@ -252,6 +255,7 @@ public partial class MainViewModel : ObservableObject
     partial void OnIsBusyChanged(bool value)
     {
         OnPropertyChanged(nameof(CanWork));
+        OnPropertyChanged(nameof(CanSelectAccount));
         OnPropertyChanged(nameof(CanOpenAccount));
         OnPropertyChanged(nameof(CanEditAccount));
         OnPropertyChanged(nameof(PlayLabel));
@@ -296,54 +300,108 @@ public partial class MainViewModel : ObservableObject
     partial void OnSelectedAccountChanged(SavedAccount? value)
     {
         OnPropertyChanged(nameof(HasSelectedAccount));
-        if (value is not null && !_selectingAccount)
+        OnPropertyChanged(nameof(SelectedAccountName));
+        if (_selectingAccount)
         {
-            _ = SelectAccountAsync(value);
+            return;
+        }
+        if (_switchingAccount)
+        {
+            _accountSelectionChanged?.Cancel();
+        }
+        else if (value is not null && !IsBusy)
+        {
+            _ = SwitchAccountAsync();
         }
     }
 
-    private Task SelectAccountAsync(SavedAccount account) =>
-        RunAsync(async cancellation =>
+    private async Task SwitchAccountAsync()
+    {
+        _switchingAccount = true;
+        try
         {
-            CancelPilotLoad();
-            _session = null;
-            IsSignedIn = false;
-            UserName = account.UserName;
-            CreateAccount = false;
-            Password = "";
-            if (!IsConnected)
+            await RunAsync(async cancellation =>
             {
-                await ConnectCoreAsync(cancellation);
-            }
-            if (!WorldReady)
-            {
-                return;
-            }
-            string key = ApiAddress + "\n" + account.AccountId;
-            if (
-                _sessions.TryGetValue(key, out var cached)
-                && cached.ExpiresAt > DateTimeOffset.UtcNow.ToUnixTimeSeconds() + SessionRefreshLeadSeconds
-            )
-            {
-                await AcceptSessionAsync(cached);
-                return;
-            }
-            using var api = _apiFactory(ApiAddress, CertificateAuthorityPath.Trim());
-            try
-            {
-                var session = await RefreshRememberedSessionAsync(api, ApiAddress, account.UserName, account.AccountId, cancellation);
-                if (session is not null)
+                while (SelectedAccount is { } account)
                 {
-                    await AcceptSessionAsync(session);
-                    return;
+                    using var changed = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+                    _accountSelectionChanged = changed;
+                    try
+                    {
+                        await SelectAccountAsync(account, cancellation, changed.Token);
+                        if (ReferenceEquals(SelectedAccount, account) || !changed.IsCancellationRequested)
+                        {
+                            return;
+                        }
+                    }
+                    catch (Exception error)
+                        when (changed.IsCancellationRequested
+                            && !cancellation.IsCancellationRequested
+                            && (error is OperationCanceledException || IsOperationError(error))
+                        )
+                    {
+                        // Another account was selected while this one was waiting for the server.
+                    }
+                    finally
+                    {
+                        _accountSelectionChanged = null;
+                    }
                 }
-            }
-            catch (LauncherApiException error) when (error.Code == "unauthorized")
+            });
+        }
+        finally
+        {
+            _switchingAccount = false;
+        }
+    }
+
+    private async Task SelectAccountAsync(SavedAccount account, CancellationToken operation, CancellationToken selection)
+    {
+        CancelPilotLoad();
+        _session = null;
+        _sessionAddress = null;
+        IsSignedIn = false;
+        UserName = account.UserName;
+        CreateAccount = false;
+        Password = "";
+        ShowAccountDialog = false;
+        if (!IsConnected)
+        {
+            await ConnectCoreAsync(operation);
+        }
+        selection.ThrowIfCancellationRequested();
+        if (!WorldReady)
+        {
+            return;
+        }
+        string address = ApiAddress;
+        string key = address + "\n" + account.AccountId;
+        if (
+            _sessions.TryGetValue(key, out var cached)
+            && cached.ExpiresAt > DateTimeOffset.UtcNow.ToUnixTimeSeconds() + SessionRefreshLeadSeconds
+        )
+        {
+            await AcceptSessionAsync(cached);
+            return;
+        }
+
+        try
+        {
+            var session = await RefreshRememberedSessionAsync(address, account.UserName, account.AccountId, selection);
+            selection.ThrowIfCancellationRequested();
+            if (session is not null)
             {
-                Status = "Your remembered sign-in expired. Sign in again.";
+                await AcceptSessionAsync(session);
+                return;
             }
-            ShowSignIn(account.UserName);
-        });
+        }
+        catch (LauncherApiException error) when (error.Code == "unauthorized")
+        {
+            selection.ThrowIfCancellationRequested();
+            Status = "Your remembered sign-in expired. Sign in again.";
+        }
+        ShowSignIn(account.UserName);
+    }
 
     [RelayCommand]
     private void OpenSettings() => ShowSettings = true;
@@ -374,7 +432,7 @@ public partial class MainViewModel : ObservableObject
         _accountBeforeAdd = null;
         if (!IsSignedIn && account is not null && SelectedAccount == account)
         {
-            _ = SelectAccountAsync(account);
+            _ = SwitchAccountAsync();
         }
     }
 
@@ -581,6 +639,7 @@ public partial class MainViewModel : ObservableObject
                 await api.RegisterAsync(new(UserName, Password, DeveloperAccount, DeveloperCode), cancellation);
             }
             var session = await api.SignInAsync(new(UserName, Password, RememberMe), cancellation);
+            ForgetPendingRefresh(ApiAddress, session.UserName);
             SaveSession(ApiAddress, session);
             await AcceptSessionAsync(session);
             Status = "Signed in. Select a prepared client and press Play.";
@@ -666,6 +725,7 @@ public partial class MainViewModel : ObservableObject
                 profile = profile with { UserName = "" };
             }
 
+            ForgetPendingRefresh(address, account.UserName);
             _credentials.Write(address, account.UserName, null);
             await SaveSettingsAsync(profile, remaining);
 
