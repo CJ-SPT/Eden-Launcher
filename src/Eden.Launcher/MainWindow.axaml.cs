@@ -20,6 +20,33 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         AddHandler(PointerPressedEvent, OnAccountCardDoubleTapped, handledEventsToo: true);
+        DataContextChanged += (_, _) => SubscribeToViewModel();
+        SubscribeToViewModel();
+    }
+
+    private void SubscribeToViewModel()
+    {
+        if (DataContext is MainViewModel vm)
+        {
+            vm.PropertyChanged -= OnViewModelPropertyChanged;
+            vm.PropertyChanged += OnViewModelPropertyChanged;
+            // Highlight the persisted pilot for the bound account.
+            if (vm.SelectedAccount is { } account)
+            {
+                RefreshPilotHighlights(account);
+            }
+        }
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.SelectedAccount) && sender is MainViewModel vm)
+        {
+            if (vm.SelectedAccount is { } account)
+            {
+                RefreshPilotHighlights(account);
+            }
+        }
     }
 
     private void DragWindow(object? sender, PointerPressedEventArgs args)
