@@ -182,6 +182,7 @@
               Padding="0"
               IsEnabled="{Binding CanWork}"
               AutomationProperties.Name="Accounts"
+              PointerPressed="OnAccountCardDoubleTapped"
             >
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="core:SavedAccount">
@@ -190,7 +191,6 @@
                     MinHeight="80"
                     BorderBrush="{Binding IsRunning, Converter={StaticResource BoolToBrushConverter}}"
                     BorderThickness="2,0,0,0"
-                    PointerPressed="OnAccountCardDoubleTapped"
                   >
                     <Grid ColumnDefinitions="44,*" ColumnSpacing="12">
                       <Border Background="#264149" Width="44" Height="44" CornerRadius="3">

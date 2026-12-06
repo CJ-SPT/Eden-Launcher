@@ -109,7 +109,25 @@ public sealed partial class MainWindow : Window
 
     private void OnAccountCardDoubleTapped(object? sender, PointerPressedEventArgs args)
     {
-        if (DataContext is not MainViewModel viewModel || sender is not Border border || border.DataContext is not SavedAccount account)
+        if (DataContext is not MainViewModel viewModel)
+        {
+            return;
+        }
+
+        // Walk up the visual tree from the clicked element to find the account card
+        var element = args.Source as Avalonia.Controls.Control;
+        SavedAccount? account = null;
+        while (element != null)
+        {
+            if (element.DataContext is SavedAccount acc)
+            {
+                account = acc;
+                break;
+            }
+            element = element.Parent as Avalonia.Controls.Control;
+        }
+
+        if (account == null)
         {
             return;
         }
