@@ -198,7 +198,8 @@ public partial class MainViewModel
                     var (session, launch) =
                         result ?? throw new InvalidOperationException("Remembered sign-in expired or missing. Sign in to this account.");
                     launch = await ClientSkillArchive.DownloadForLaunchAsync(api, root, server, session, launch, cancellation);
-                    await _launcher.LaunchAsync(root, server, session, launch, authority, cancellation, logLite);
+                    long? pilotId = account.DefaultPilotId ?? account.Pilots.FirstOrDefault()?.PilotId;
+                    await _launcher.LaunchAsync(root, server, session, launch, authority, cancellation, logLite, pilotId);
                     RunningCount = _launcher.RunningCount;
                     launched++;
                     GroupResults.Add($"{name}: launched.");

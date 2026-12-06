@@ -14,7 +14,8 @@ public interface IClientLauncher
         LaunchReply launch,
         string? certificateAuthorityPath,
         CancellationToken cancellation,
-        LogLiteOptions? logLite = null
+        LogLiteOptions? logLite = null,
+        long? pilotId = null
     );
 }
 
@@ -46,7 +47,8 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
         LaunchReply launch,
         string? certificateAuthorityPath,
         CancellationToken cancellation,
-        LogLiteOptions? logLite = null
+        LogLiteOptions? logLite = null,
+        long? pilotId = null
     )
     {
         root = ClientInstallation.Canonical(root);
@@ -126,7 +128,7 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
                 }
                 relay = new GatewayRelay(new Uri(server.GatewayAddress), certificateAuthorityPath);
                 var process =
-                    Process.Start(CreateStartInfo(root, server, session, launch.Ticket, relay.Address))
+                    Process.Start(CreateStartInfo(root, server, session, launch.Ticket, relay.Address, pilotId))
                     ?? throw new IOException("The game client could not start.");
                 var running = new RunningClient(process, root, server.ServerId, session.AccountId, relay);
                 _clients.Add(running);
@@ -153,24 +155,34 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
         }
     }
 
-    public static ProcessStartInfo CreateStartInfo(string root, ServerReply server, SessionReply session, string ticket, string gateway)
+    public static ProcessStartInfo CreateStartInfo(
+        string root,
+        ServerReply server,
+        SessionReply session,
+        string ticket,
+        string gateway,
+        long? pilotId = null
+    )
     {
         var endpoint = GameEndpoint.Parse(server.GameAddress);
         var start = CreateExecutableStartInfo(root, Path.Combine(root, "tq", "bin64", "exefile.exe"), session.AccountId);
         // The pinned client accepts game port separately from the server hostname.
-        foreach (
-            string argument in new[]
-            {
-                "/noconsole",
-                "/server:" + endpoint.Host,
-                "/port:" + endpoint.Port,
-                "/remotefilecachefolder=" + Path.Combine(root, "ResFiles"),
-                $"/settingsprofile=Eden_{SafeProfile(server.ServerId)}_{session.AccountId}",
-                "/triPlatform=dx11",
-                "/noCrashReportUpload",
-                "/ssoToken=" + ticket,
-            }
-        )
+        var arguments = new List<string>
+        {
+            "/noconsole",
+            "/server:" + endpoint.Host,
+            "/port:" + endpoint.Port,
+            "/remotefilecachefolder=" + Path.Combine(root, "ResFiles"),
+            $"/settingsprofile=Eden_{SafeProfile(server.ServerId)}_{session.AccountId}",
+            "/triPlatform=dx11",
+            "/noCrashReportUpload",
+            "/ssoToken=" + ticket,
+        };
+        if (pilotId is { } id)
+        {
+            arguments.Add("/autoSelectCharacter=" + id);
+        }
+        foreach (string argument in arguments)
         {
             start.ArgumentList.Add(argument);
         }

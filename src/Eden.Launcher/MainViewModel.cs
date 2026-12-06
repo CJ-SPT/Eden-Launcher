@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -772,7 +773,8 @@ public partial class MainViewModel : ObservableObject
                 Status = "Checking server skill updates…";
             }
             launch = await ClientSkillArchive.DownloadForLaunchAsync(api, root, server, current, launch, cancellation);
-            await _launcher.LaunchAsync(root, server, current, launch, authority, cancellation, logLite);
+            long? pilotId = account.DefaultPilotId ?? account.Pilots.FirstOrDefault()?.PilotId;
+            await _launcher.LaunchAsync(root, server, current, launch, authority, cancellation, logLite, pilotId);
             RunningCount = _launcher.RunningCount;
             Status = "Game launched. Fly safe.";
         });

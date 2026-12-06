@@ -184,6 +184,27 @@ public sealed class GroupLaunchTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task GroupLaunchUsesEachAccountsDefaultPilotId()
+    {
+        var model = await CreateAsync(members: [1, 2]);
+        model.UserName = "Pilot1";
+        model.Password = "secret";
+        model.RememberMe = false;
+        await model.AccountCommand.ExecuteAsync(null);
+        _credentials.Write(model.ApiAddress, "Pilot2", "refresh-2");
+
+        var pilot1 = model.Accounts.Single(a => a.AccountId == 1);
+        var pilot2 = model.Accounts.Single(a => a.AccountId == 2);
+        pilot1.DefaultPilotId = 42;
+
+        await model.LaunchGroupCommand.ExecuteAsync(null);
+
+        Assert.Equal(new long[] { 1, 2 }, _launcher.Launched);
+        Assert.Equal(42L, _launcher.LaunchedPilotIds[1]);
+        Assert.Null(_launcher.LaunchedPilotIds[2]);
+    }
+
+    [AvaloniaFact]
     public async Task MissingCredentialsAndFailedAccountsDoNotPreventOtherMembersLaunching()
     {
         var model = await CreateAsync(members: [1, 2, 3, 99]);
@@ -394,6 +415,7 @@ public sealed class GroupLaunchTests : IDisposable
         public HashSet<long> Running { get; } = [];
         public HashSet<long> FailLaunch { get; } = [];
         public List<long> Launched { get; } = [];
+        public Dictionary<long, long?> LaunchedPilotIds { get; } = [];
         public List<LogLiteOptions?> LogLiteSettings { get; } = [];
         public Action? AfterLaunch { get; set; }
         public int RunningCount => Running.Count;
@@ -408,7 +430,8 @@ public sealed class GroupLaunchTests : IDisposable
             LaunchReply launch,
             string? certificateAuthorityPath,
             CancellationToken cancellation,
-            LogLiteOptions? logLite = null
+            LogLiteOptions? logLite = null,
+            long? pilotId = null
         )
         {
             Assert.Equal("ticket-" + session.AccountId, launch.Ticket);
@@ -418,6 +441,7 @@ public sealed class GroupLaunchTests : IDisposable
             }
             Running.Add(session.AccountId);
             Launched.Add(session.AccountId);
+            LaunchedPilotIds[session.AccountId] = pilotId;
             LogLiteSettings.Add(logLite);
             Changed?.Invoke();
             AfterLaunch?.Invoke();

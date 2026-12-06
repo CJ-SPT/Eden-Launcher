@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading;
@@ -235,6 +236,118 @@ public sealed class ViewModelTests
         finally
         {
             window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task PlayUsesDefaultPilotIdWhenSet()
+    {
+        string root = Directory.CreateTempSubdirectory("eden-launch-").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "tq"));
+            byte[] prefix = [1, 2, 3, 4];
+            await File.WriteAllBytesAsync(Path.Combine(root, "tq", "manifest.dat"), prefix, TestContext.Current.CancellationToken);
+            var api = new Api { PilotsResult = [new PilotReply(1, "Ace", "Alpha", null), new PilotReply(2, "Nova", "Alpha", null)] };
+            var credentials = new Credentials();
+            var launcher = new Launcher();
+            var build = new ClientBuild([], prefix.Length, Convert.ToHexString(SHA256.HashData(prefix)));
+            var model = new MainViewModel(new Settings(), credentials, new Installation(), launcher, (_, _) => api, build);
+            await model.InitializeAsync();
+            model.UserName = "Developer";
+            model.Password = "secret";
+            model.RememberMe = true;
+            await model.AccountCommand.ExecuteAsync(null);
+            Assert.True(model.IsSignedIn);
+
+            var account = model.SelectedAccount!;
+            Assert.Null(account.DefaultPilotId);
+            Assert.Equal(2, account.Pilots.Count);
+
+            // Select the second pilot
+            account.DefaultPilotId = 2;
+            Assert.Equal(2L, account.DefaultPilotId);
+
+            model.ClientRoot = root;
+            await model.UseClientCommand.ExecuteAsync(null);
+            await model.PlayCommand.ExecuteAsync(null);
+
+            Assert.Single(launcher.LaunchedAccountPilotIds);
+            Assert.Equal(2L, launcher.LaunchedAccountPilotIds[0].PilotId);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task PlayFallsBackToFirstPilotWhenDefaultPilotIdIsNotSet()
+    {
+        string root = Directory.CreateTempSubdirectory("eden-launch-").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "tq"));
+            byte[] prefix = [1, 2, 3, 4];
+            await File.WriteAllBytesAsync(Path.Combine(root, "tq", "manifest.dat"), prefix, TestContext.Current.CancellationToken);
+            var api = new Api { PilotsResult = [new PilotReply(1, "Ace", "Alpha", null), new PilotReply(2, "Nova", "Alpha", null)] };
+            var credentials = new Credentials();
+            var launcher = new Launcher();
+            var build = new ClientBuild([], prefix.Length, Convert.ToHexString(SHA256.HashData(prefix)));
+            var model = new MainViewModel(new Settings(), credentials, new Installation(), launcher, (_, _) => api, build);
+            await model.InitializeAsync();
+            model.UserName = "Developer";
+            model.Password = "secret";
+            model.RememberMe = true;
+            await model.AccountCommand.ExecuteAsync(null);
+            Assert.True(model.IsSignedIn);
+
+            var account = model.SelectedAccount!;
+            Assert.Null(account.DefaultPilotId);
+
+            model.ClientRoot = root;
+            await model.UseClientCommand.ExecuteAsync(null);
+            await model.PlayCommand.ExecuteAsync(null);
+
+            Assert.Single(launcher.LaunchedAccountPilotIds);
+            Assert.Equal(1L, launcher.LaunchedAccountPilotIds[0].PilotId);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task DefaultPilotIdIsPersistedInSettings()
+    {
+        string directory = Directory.CreateTempSubdirectory("eden-launcher-pilot-").FullName;
+        try
+        {
+            var settings = new SettingsStore(directory);
+            var api = new Api { PilotsResult = [new PilotReply(1, "Ace", "Alpha", null), new PilotReply(2, "Nova", "Alpha", null)] };
+            var credentials = new Credentials();
+            var model = new MainViewModel(settings, credentials, new Installation(), new Launcher(), (_, _) => api);
+            await model.InitializeAsync();
+            model.UserName = "Developer";
+            model.Password = "secret";
+            model.ConfirmPassword = model.Password;
+            model.RememberMe = true;
+            await model.AccountCommand.ExecuteAsync(null);
+            Assert.True(model.IsSignedIn);
+
+            var account = model.SelectedAccount!;
+            account.DefaultPilotId = 2;
+            await model.SaveServerCommand.ExecuteAsync(null);
+
+            var saved = await settings.LoadAsync();
+            Assert.NotNull(saved.Accounts);
+            var savedAccount = Assert.Single(saved.Accounts);
+            Assert.Equal(2L, savedAccount.DefaultPilotId);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
         }
     }
 
@@ -696,6 +809,8 @@ public sealed class ViewModelTests
         public SessionReply? LaunchedSession { get; private set; }
         public string? LaunchedRoot { get; private set; }
         public LogLiteOptions? LogLite { get; private set; }
+        public List<long?> LaunchedPilotIds { get; } = [];
+        public List<(long AccountId, long? PilotId)> LaunchedAccountPilotIds { get; } = [];
         public int RunningCount => 0;
 
         public bool IsRunning(string serverId, long accountId) => false;
@@ -713,11 +828,14 @@ public sealed class ViewModelTests
             LaunchReply launch,
             string? certificateAuthorityPath,
             CancellationToken cancellation,
-            LogLiteOptions? logLite = null
+            LogLiteOptions? logLite = null,
+            long? pilotId = null
         )
         {
             LaunchedSession = session;
             LaunchedRoot = root;
+            LaunchedPilotIds.Add(pilotId);
+            LaunchedAccountPilotIds.Add((session.AccountId, pilotId));
             LogLite = logLite;
             return Task.CompletedTask;
         }

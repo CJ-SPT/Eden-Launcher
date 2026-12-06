@@ -156,11 +156,36 @@ public sealed class ApiAndLaunchTests
             Assert.Contains("/ssoToken=ticket", start.ArgumentList);
             Assert.Equal("127.0.0.1:12345", start.Environment["EVE_PUBLIC_GATEWAY_ADDRESS"]);
             Assert.DoesNotContain(start.ArgumentList, argument => argument.Contains("EdenDev", StringComparison.Ordinal));
+            Assert.DoesNotContain(start.ArgumentList, argument => argument.StartsWith("/autoSelectCharacter=", StringComparison.Ordinal));
             var other = ClientProcesses.CreateStartInfo(root, server, account with { AccountId = 1000004 }, "ticket", "localhost:12345");
             Assert.NotEqual(
                 start.ArgumentList.Single(arg => arg.StartsWith("/settingsprofile=", StringComparison.Ordinal)),
                 other.ArgumentList.Single(arg => arg.StartsWith("/settingsprofile=", StringComparison.Ordinal))
             );
+        }
+        finally
+        {
+            Directory.Delete(temporary, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void LaunchArgumentsIncludeAutoSelectCharacterWhenPilotIdIsSet()
+    {
+        string temporary = Directory.CreateTempSubdirectory("eden-launch-pilot-").FullName;
+        try
+        {
+            string prefix = Path.Combine(temporary, "wine prefix");
+            string root = Path.Combine(prefix, "drive_c", "Eden client");
+            Directory.CreateDirectory(root);
+            File.WriteAllText(Path.Combine(prefix, "system.reg"), "");
+            File.WriteAllText(Path.Combine(prefix, "user.reg"), "");
+            var server = new ServerReply("test-server", "Test", 1, ClientBuild.Number, "127.0.0.1:26100", "http://127.0.0.1:26101");
+            var account = new SessionReply(1000003, "Pilot", "secret", 1, null);
+            var start = ClientProcesses.CreateStartInfo(root, server, account, "ticket", "127.0.0.1:12345", pilotId: 42);
+            Assert.Contains("/autoSelectCharacter=42", start.ArgumentList);
+            var noPilot = ClientProcesses.CreateStartInfo(root, server, account, "ticket", "127.0.0.1:12345");
+            Assert.DoesNotContain(noPilot.ArgumentList, argument => argument.StartsWith("/autoSelectCharacter=", StringComparison.Ordinal));
         }
         finally
         {

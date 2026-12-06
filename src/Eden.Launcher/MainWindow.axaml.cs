@@ -2,7 +2,9 @@ using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using Eden.Launcher.Core;
 
 namespace Eden.Launcher;
@@ -113,6 +115,10 @@ public sealed partial class MainWindow : Window
 
     private void OnAccountCardDoubleTapped(object? sender, PointerPressedEventArgs args)
     {
+        if (args.Handled)
+        {
+            return;
+        }
         if (DataContext is not MainViewModel viewModel)
         {
             return;
@@ -148,6 +154,59 @@ public sealed partial class MainWindow : Window
         {
             _lastClickedAccount = account;
             _lastClickTime = now;
+        }
+    }
+
+    private void OnPilotSelected(object? sender, PointerPressedEventArgs args)
+    {
+        if (DataContext is not MainViewModel viewModel)
+        {
+            return;
+        }
+
+        // Walk up the visual tree to find both the PilotReply and the SavedAccount
+        var element = args.Source as Avalonia.Controls.Control;
+        PilotReply? pilot = null;
+        SavedAccount? account = null;
+        while (element != null && (pilot == null || account == null))
+        {
+            if (pilot == null && element.DataContext is PilotReply p)
+            {
+                pilot = p;
+            }
+            if (account == null && element.DataContext is SavedAccount acc)
+            {
+                account = acc;
+            }
+            element = element.Parent as Avalonia.Controls.Control;
+        }
+
+        if (account is not null && pilot is not null)
+        {
+            account.DefaultPilotId = pilot.PilotId;
+            RefreshPilotHighlights(account);
+            args.Handled = true;
+        }
+    }
+
+    private void RefreshPilotHighlights(SavedAccount account)
+    {
+        if (DataContext is not MainViewModel)
+        {
+            return;
+        }
+
+        // Find all pilot row borders whose DataContext belongs to this account's pilot list
+        var pilotId = account.DefaultPilotId;
+        foreach (var border in this.GetVisualDescendants().OfType<Border>())
+        {
+            if (border.DataContext is PilotReply pilot && account.Pilots.Contains(pilot))
+            {
+                border.Background =
+                    pilot.PilotId == pilotId
+                        ? new SolidColorBrush(Color.Parse("#1B3036"))
+                        : new SolidColorBrush(Color.Parse("Transparent"));
+            }
         }
     }
 }

@@ -55,6 +55,7 @@
     <converters:BoolToBrushConverter x:Key="BoolToBrushConverter" />
     <converters:CloneGradeConverter x:Key="CloneGradeConverter" />
     <converters:LocationLineOneConverter x:Key="LocationLineOneConverter" />
+    <converters:DefaultPilotBackgroundConverter x:Key="DefaultPilotBackgroundConverter" />
   </Window.Resources>
   <Grid RowDefinitions="52,*,50" ColumnDefinitions="72,*">
     <Border Grid.ColumnSpan="2" Background="#111111">
@@ -207,34 +208,36 @@
                         <ItemsControl ItemsSource="{Binding Pilots}" Margin="0,2,0,0">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="core:PilotReply">
-                              <StackPanel Spacing="2" Margin="0,0,0,4">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24" VerticalAlignment="Center">
-                                  <TextBlock
-                                    Text="{Binding Name}"
-                                    FontWeight="Bold"
-                                    FontSize="12"
-                                    HorizontalAlignment="Left"
-                                    VerticalAlignment="Center"
-                                    TextTrimming="CharacterEllipsis"
-                                  />
-                                  <TextBlock
-                                    Text="{Binding CloneGrade, Converter={StaticResource CloneGradeConverter}}"
-                                    Classes="muted"
-                                    FontSize="10"
-                                    HorizontalAlignment="Right"
-                                    VerticalAlignment="Center"
-                                  />
-                                </Grid>
-                                <StackPanel Spacing="1" Margin="0,2,0,0">
-                                  <TextBlock
-                                    Text="{Binding Location, Converter={StaticResource LocationLineOneConverter}}"
-                                    Classes="muted"
-                                    FontSize="9"
-                                    TextWrapping="Wrap"
-                                  />
-                                  <TextBlock Text="{Binding Location.Station}" Classes="muted" FontSize="9" TextWrapping="Wrap" />
+                              <Border PointerPressed="OnPilotSelected" Padding="4" CornerRadius="3">
+                                <StackPanel Spacing="2" Margin="0,0,0,4">
+                                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24" VerticalAlignment="Center">
+                                    <TextBlock
+                                      Text="{Binding Name}"
+                                      FontWeight="Bold"
+                                      FontSize="12"
+                                      HorizontalAlignment="Left"
+                                      VerticalAlignment="Center"
+                                      TextTrimming="CharacterEllipsis"
+                                    />
+                                    <TextBlock
+                                      Text="{Binding CloneGrade, Converter={StaticResource CloneGradeConverter}}"
+                                      Classes="muted"
+                                      FontSize="10"
+                                      HorizontalAlignment="Right"
+                                      VerticalAlignment="Center"
+                                    />
+                                  </Grid>
+                                  <StackPanel Spacing="1" Margin="0,2,0,0">
+                                    <TextBlock
+                                      Text="{Binding Location, Converter={StaticResource LocationLineOneConverter}}"
+                                      Classes="muted"
+                                      FontSize="9"
+                                      TextWrapping="Wrap"
+                                    />
+                                    <TextBlock Text="{Binding Location.Station}" Classes="muted" FontSize="9" TextWrapping="Wrap" />
+                                  </StackPanel>
                                 </StackPanel>
-                              </StackPanel>
+                              </Border>
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
