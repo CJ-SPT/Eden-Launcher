@@ -203,7 +203,7 @@
                             VerticalAlignment="Center"
                           />
                         </Border>
-                        <StackPanel VerticalAlignment="Center" Spacing="4">
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                           <TextBlock Text="{Binding UserName}" FontWeight="Bold" FontSize="14" TextTrimming="CharacterEllipsis" />
                           <TextBlock Text="{Binding Caption}" Classes="muted" FontSize="10" />
                         </StackPanel>
