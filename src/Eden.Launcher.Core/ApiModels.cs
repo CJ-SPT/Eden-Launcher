@@ -25,7 +25,9 @@ public sealed record SessionReply(
     bool Developer = false
 );
 
-public sealed record PilotReply(long PilotId, string Name, string CloneGrade, string? Location);
+public sealed record PilotLocation(string? Region, string? Constellation, string? System, string? Station);
+
+public sealed record PilotReply(long PilotId, string Name, string CloneGrade, PilotLocation? Location);
 
 public sealed record LaunchReply(string Ticket, long ExpiresAt, string Manifest)
 {
