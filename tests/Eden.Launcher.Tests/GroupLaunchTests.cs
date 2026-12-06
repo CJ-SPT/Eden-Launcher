@@ -342,8 +342,16 @@ public sealed class GroupLaunchTests : IDisposable
     {
         var model = await CreateAsync();
         var window = new MainWindow { DataContext = model };
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
         window.Show();
+        var accounts = window.GetVisualDescendants().OfType<ListBox>().Single(list => list.ItemsSource == model.Accounts);
+        var groups = window.GetVisualDescendants().OfType<ComboBox>().Single(box => box.ItemsSource == model.Groups);
         var launch = window.GetVisualDescendants().OfType<Button>().Single(button => button.Command == model.LaunchGroupCommand);
+        var play = window.GetVisualDescendants().OfType<Button>().Single(button => button.Command == model.PrimaryActionCommand);
+        Assert.True(accounts.Bounds.Width >= 500);
+        Assert.Equal(accounts.Bounds.Width, groups.Bounds.Width);
+        Assert.True(play.Bounds.Width >= 450);
         Assert.True(launch.IsEffectivelyEnabled);
         model.NewGroupCommand.Execute(null);
         window.UpdateLayout();

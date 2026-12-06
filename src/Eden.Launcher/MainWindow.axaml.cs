@@ -70,7 +70,7 @@ public sealed partial class MainWindow : Window
 
     private void CloseWindow(object? sender, RoutedEventArgs args) => Close();
 
-    private void OpenNews(object? sender, RoutedEventArgs args)
+    private void OpenHome(object? sender, RoutedEventArgs args)
     {
         if (DataContext is MainViewModel viewModel)
         {

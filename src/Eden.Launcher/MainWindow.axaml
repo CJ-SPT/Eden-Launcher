@@ -78,24 +78,23 @@
   </Window.Resources>
   <Grid RowDefinitions="52,*,50" ColumnDefinitions="72,*">
     <Border Grid.ColumnSpan="2" Background="#111111">
-      <Grid ColumnDefinitions="120,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto">
+      <Grid ColumnDefinitions="120,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto">
         <Border Background="Transparent" PointerPressed="DragWindow">
           <TextBlock Text="E D E N" FontSize="13" VerticalAlignment="Center" Margin="22,0,0,0" />
         </Border>
-        <Button Grid.Column="1" Content="News" Classes="nav" Click="OpenNews" />
-        <Button Grid.Column="2" Content="Accounts" Classes="nav" Command="{Binding OpenAccountCommand}" IsEnabled="{Binding CanWork}" />
-        <Button Grid.Column="3" Content="Support" Classes="nav" Click="OpenSupport" />
+        <Button Grid.Column="1" Content="Accounts" Classes="nav" Command="{Binding OpenAccountCommand}" IsEnabled="{Binding CanWork}" />
+        <Button Grid.Column="2" Content="Support" Classes="nav" Click="OpenSupport" />
         <Button
-          Grid.Column="4"
+          Grid.Column="3"
           Content="Server admin"
           Classes="nav"
           IsVisible="{Binding CanOpenAdministration}"
           Click="OpenAdministration"
           ToolTip.Tip="Open the server administration page in your browser"
         />
-        <Border Grid.Column="5" Background="Transparent" PointerPressed="DragWindow" />
+        <Border Grid.Column="4" Background="Transparent" PointerPressed="DragWindow" />
         <Button
-          Grid.Column="6"
+          Grid.Column="5"
           Content="⚙"
           Classes="nav"
           Command="{Binding OpenSettingsCommand}"
@@ -103,14 +102,14 @@
           FontSize="20"
           ToolTip.Tip="Server and client settings"
         />
-        <Button Grid.Column="7" Content="−" Classes="nav" Click="Minimize" AutomationProperties.Name="Minimize" />
-        <Button Grid.Column="8" Content="□" Classes="nav" Click="Maximize" AutomationProperties.Name="Maximize" />
-        <Button Grid.Column="9" Content="×" Classes="nav" Click="CloseWindow" AutomationProperties.Name="Close launcher" />
+        <Button Grid.Column="6" Content="−" Classes="nav" Click="Minimize" AutomationProperties.Name="Minimize" />
+        <Button Grid.Column="7" Content="□" Classes="nav" Click="Maximize" AutomationProperties.Name="Maximize" />
+        <Button Grid.Column="8" Content="×" Classes="nav" Click="CloseWindow" AutomationProperties.Name="Close launcher" />
       </Grid>
     </Border>
     <Border Grid.Row="1" Grid.RowSpan="2" Background="#0E0F10">
       <Grid RowDefinitions="Auto,Auto,*,Auto">
-        <Button Classes="nav" Click="OpenNews" Padding="0" Height="88" HorizontalAlignment="Stretch">
+        <Button Classes="nav" Click="OpenHome" Padding="0" Height="88" HorizontalAlignment="Stretch" AutomationProperties.Name="Eden home">
           <StackPanel Spacing="9" HorizontalAlignment="Center">
             <Image Source="/Assets/eden-launcher.png" Width="36" Height="36" />
             <TextBlock Text="EDEN" Foreground="#59C7CF" FontSize="11" HorizontalAlignment="Center" />
@@ -147,24 +146,9 @@
           </LinearGradientBrush>
         </Border.Background>
       </Border>
-      <Grid ColumnDefinitions="200,300,*" ColumnSpacing="24" Margin="28,24,28,24">
-        <StackPanel Spacing="20">
-          <Border Height="48" BorderBrush="#303A3F" BorderThickness="0,0,0,1">
-            <TextBlock Text="NEWS" Classes="section" VerticalAlignment="Center" />
-          </Border>
-          <StackPanel Spacing="8" Margin="0,4,0,0">
-            <TextBlock Text="No news yet" FontSize="16" Foreground="#BDC5CA" />
-            <TextBlock
-              Text="Server news and announcements will appear here."
-              Classes="muted"
-              TextWrapping="Wrap"
-              FontSize="12"
-              LineHeight="20"
-            />
-          </StackPanel>
-        </StackPanel>
-        <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-          <StackPanel Spacing="14">
+      <Grid ColumnDefinitions="524,*" ColumnSpacing="24" Margin="28,24,28,24">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="8">
             <Border Height="48" BorderBrush="#303A3F" BorderThickness="0,0,0,1">
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Text="ACCOUNTS" Classes="section" VerticalAlignment="Center" />
@@ -348,13 +332,13 @@
               Foreground="#A6AFB6"
               HorizontalAlignment="Right"
               IsEnabled="{Binding CanWork}"
-              Margin="0,-8,0,0"
             />
-            <Border Height="1" Background="#303A3F" Margin="0,2,0,0" />
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="LAUNCH GROUPS" Classes="section" VerticalAlignment="Center" />
-              <Button Grid.Column="1" Content="+ New group" Command="{Binding NewGroupCommand}" Classes="nav compact" />
-            </Grid>
+            <Border BorderBrush="#303A3F" BorderThickness="0,1,0,0" Padding="0,4,0,0">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="LAUNCH GROUPS" Classes="section" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="+ New group" Command="{Binding NewGroupCommand}" Classes="nav compact" />
+              </Grid>
+            </Border>
             <ComboBox
               ItemsSource="{Binding Groups}"
               SelectedItem="{Binding SelectedGroup}"
@@ -386,7 +370,7 @@
             </ItemsControl>
           </StackPanel>
         </ScrollViewer>
-        <Grid Grid.Column="2" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="20">
+        <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="20">
           <Grid ColumnDefinitions="*,Auto" Height="48">
             <StackPanel Spacing="5" VerticalAlignment="Center">
               <TextBlock Text="Eden" FontSize="16" FontWeight="SemiBold" />

@@ -2,6 +2,23 @@
 
 Automated results, launcher UI checks and native-client observations are recorded separately. The historical native-client checks below were stopped by the user with Escape before final gameplay acceptance.
 
+## Wider accounts and launch groups
+
+Accounts and Launch Groups use the space formerly reserved for News. The shared column grew from 300 to 524 layout units.
+The game panel keeps its existing width. The unused News navigation item was removed.
+
+### Automated validation
+
+Tool and solution restore, the isolated build (1.50 seconds, zero warnings and errors), formatting and diff checks passed.
+`GroupControlsBindToCommandsAndRequireConnectionAndVerifiedClient` and `PilotsRenderOnTheAccountCard`
+passed in 715 ms. The affected group, account-card and account-switching filters passed 21 cases in one second.
+Headless renders at the default and minimum window sizes were inspected with cached portraits and multiple characters.
+The full suite was not run.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
 ## Character portraits on account cards
 
 Loaded rosters lead with character portraits, names and the selected pilot's location. The footer shows the account name and

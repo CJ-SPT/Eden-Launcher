@@ -2,7 +2,7 @@
 
 Windows and Linux desktop launcher for [Eden](https://github.com/CJ-SPT/Eden), written in C# and Avalonia.
 
-The launcher prepares an isolated build 3662168 client, creates standard or invitation-protected developer accounts, signs in, optionally remembers accounts, and launches against local or remote servers. The layout follows the EVE launcher: navigation rail, reserved news column, account cards, game panel, and connection status. Server news delivery is intentionally deferred.
+The launcher prepares an isolated build 3662168 client, creates standard or invitation-protected developer accounts, signs in, optionally remembers accounts, and launches against local or remote servers. Account cards and launch groups share a wide column beside the game panel.
 
 The account header contains **Add account**. Account cards show character portraits and names above the account name and clone state.
 Select a character to use it with **Play**, or double-click the character to launch directly. Double-click the account footer to
@@ -96,7 +96,7 @@ This creates `artifacts/Eden-Launcher-win-x64.zip`.
 
 The launcher talks only to the versioned HTTP API. It does not access the server database or load server assemblies. Settings live under the platform's local application data directory; remembered tokens use Windows credential protection or the Linux Secret Service. Passwords are never saved. Set `EDEN_LAUNCHER_PROFILE_DIRECTORY` to use an isolated profile directory.
 
-Client downloads, automatic updates, server process management, email and password recovery are outside v1. The news column is reserved for a future server news feed. It contains no hard-coded posts or external news requests.
+Client downloads, automatic updates, server process management, email and password recovery are outside v1.
 
 ## Artwork
 
