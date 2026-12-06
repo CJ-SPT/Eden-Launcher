@@ -54,6 +54,7 @@
   <Window.Resources>
     <converters:BoolToBrushConverter x:Key="BoolToBrushConverter" />
     <converters:CloneGradeConverter x:Key="CloneGradeConverter" />
+    <converters:LocationLineOneConverter x:Key="LocationLineOneConverter" />
   </Window.Resources>
   <Grid RowDefinitions="52,*,50" ColumnDefinitions="72,*">
     <Border Grid.ColumnSpan="2" Background="#111111">
@@ -225,9 +226,12 @@
                                   />
                                 </Grid>
                                 <StackPanel Spacing="1" Margin="0,2,0,0">
-                                  <TextBlock Text="{Binding Location.Region}" Classes="muted" FontSize="9" TextWrapping="Wrap" />
-                                  <TextBlock Text="{Binding Location.Constellation}" Classes="muted" FontSize="9" TextWrapping="Wrap" />
-                                  <TextBlock Text="{Binding Location.System}" Classes="muted" FontSize="9" TextWrapping="Wrap" />
+                                  <TextBlock
+                                    Text="{Binding Location, Converter={StaticResource LocationLineOneConverter}}"
+                                    Classes="muted"
+                                    FontSize="9"
+                                    TextWrapping="Wrap"
+                                  />
                                   <TextBlock Text="{Binding Location.Station}" Classes="muted" FontSize="9" TextWrapping="Wrap" />
                                 </StackPanel>
                               </StackPanel>
