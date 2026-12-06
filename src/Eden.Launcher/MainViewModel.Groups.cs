@@ -198,28 +198,11 @@ public partial class MainViewModel
                     var (session, launch) =
                         result ?? throw new InvalidOperationException("Remembered sign-in expired or missing. Sign in to this account.");
                     launch = await ClientSkillArchive.DownloadForLaunchAsync(api, root, server, session, launch, cancellation);
-                    // Map the selected pilot to its slot index within the account's pilot list.
-                    // Defaults to slot 0 (first pilot) when no pilot is selected or the selected
-                    // pilot is no longer on the account. If the account has no pilots, no
-                    // /autoSelectCharacter is passed.
-                    int? pilotSlot = null;
-                    if (account.Pilots.Count > 0)
-                    {
-                        pilotSlot = 0;
-                        if (account.DefaultPilotId is { } selectedPilotId)
-                        {
-                            var foundSlot = account
-                                .Pilots.Select((pilot, index) => new { pilot, index })
-                                .FirstOrDefault(x => x.pilot.PilotId == selectedPilotId)
-                                ?.index;
-                            if (foundSlot is { } slot)
-                            {
-                                pilotSlot = slot;
-                            }
-                            // else: keep pilotSlot = 0 (fallback to first slot)
-                        }
-                    }
-                    await _launcher.LaunchAsync(root, server, session, launch, authority, cancellation, logLite, pilotSlot);
+                    // Pass the pilot ID directly: the client resolves by character ID first,
+                    // which is unambiguous regardless of roster ordering. Defaults to the
+                    // first pilot when no pilot is explicitly selected.
+                    long? pilotId = account.DefaultPilotId ?? account.Pilots.FirstOrDefault()?.PilotId;
+                    await _launcher.LaunchAsync(root, server, session, launch, authority, cancellation, logLite, pilotId);
                     RunningCount = _launcher.RunningCount;
                     launched++;
                     GroupResults.Add($"{name}: launched.");

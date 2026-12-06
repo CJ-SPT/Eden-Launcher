@@ -272,8 +272,8 @@ public sealed class ViewModelTests
             await model.UseClientCommand.ExecuteAsync(null);
             await model.PlayCommand.ExecuteAsync(null);
 
-            Assert.Single(launcher.LaunchedAccountPilotSlots);
-            Assert.Equal(1, launcher.LaunchedAccountPilotSlots[0].PilotSlot);
+            Assert.Single(launcher.LaunchedAccountPilotIds);
+            Assert.Equal(2L, launcher.LaunchedAccountPilotIds[0].PilotId);
         }
         finally
         {
@@ -309,8 +309,8 @@ public sealed class ViewModelTests
             await model.UseClientCommand.ExecuteAsync(null);
             await model.PlayCommand.ExecuteAsync(null);
 
-            Assert.Single(launcher.LaunchedAccountPilotSlots);
-            Assert.Equal(0, launcher.LaunchedAccountPilotSlots[0].PilotSlot);
+            Assert.Single(launcher.LaunchedAccountPilotIds);
+            Assert.Equal(1L, launcher.LaunchedAccountPilotIds[0].PilotId);
         }
         finally
         {
@@ -809,8 +809,8 @@ public sealed class ViewModelTests
         public SessionReply? LaunchedSession { get; private set; }
         public string? LaunchedRoot { get; private set; }
         public LogLiteOptions? LogLite { get; private set; }
-        public List<int?> LaunchedPilotSlots { get; } = [];
-        public List<(long AccountId, int? PilotSlot)> LaunchedAccountPilotSlots { get; } = [];
+        public List<long?> LaunchedPilotIds { get; } = [];
+        public List<(long AccountId, long? PilotId)> LaunchedAccountPilotIds { get; } = [];
         public int RunningCount => 0;
 
         public bool IsRunning(string serverId, long accountId) => false;
@@ -829,13 +829,13 @@ public sealed class ViewModelTests
             string? certificateAuthorityPath,
             CancellationToken cancellation,
             LogLiteOptions? logLite = null,
-            int? pilotSlot = null
+            long? pilotId = null
         )
         {
             LaunchedSession = session;
             LaunchedRoot = root;
-            LaunchedPilotSlots.Add(pilotSlot);
-            LaunchedAccountPilotSlots.Add((session.AccountId, pilotSlot));
+            LaunchedPilotIds.Add(pilotId);
+            LaunchedAccountPilotIds.Add((session.AccountId, pilotId));
             LogLite = logLite;
             return Task.CompletedTask;
         }

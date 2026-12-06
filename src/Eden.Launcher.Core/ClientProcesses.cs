@@ -15,7 +15,7 @@ public interface IClientLauncher
         string? certificateAuthorityPath,
         CancellationToken cancellation,
         LogLiteOptions? logLite = null,
-        int? pilotSlot = null
+        long? pilotId = null
     );
 }
 
@@ -48,7 +48,7 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
         string? certificateAuthorityPath,
         CancellationToken cancellation,
         LogLiteOptions? logLite = null,
-        int? pilotSlot = null
+        long? pilotId = null
     )
     {
         root = ClientInstallation.Canonical(root);
@@ -128,7 +128,7 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
                 }
                 relay = new GatewayRelay(new Uri(server.GatewayAddress), certificateAuthorityPath);
                 var process =
-                    Process.Start(CreateStartInfo(root, server, session, launch.Ticket, relay.Address, pilotSlot))
+                    Process.Start(CreateStartInfo(root, server, session, launch.Ticket, relay.Address, pilotId))
                     ?? throw new IOException("The game client could not start.");
                 var running = new RunningClient(process, root, server.ServerId, session.AccountId, relay);
                 _clients.Add(running);
@@ -161,7 +161,7 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
         SessionReply session,
         string ticket,
         string gateway,
-        int? pilotSlot = null
+        long? pilotId = null
     )
     {
         var endpoint = GameEndpoint.Parse(server.GameAddress);
@@ -178,9 +178,11 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
             "/noCrashReportUpload",
             "/ssoToken=" + ticket,
         };
-        if (pilotSlot is { } slot && slot >= 0)
+        // Pass the pilot ID directly: the client looks it up by character ID first
+        // (slotsByCharID), falling back to slot index only if no match is found.
+        if (pilotId is { } id)
         {
-            arguments.Add("/autoSelectCharacter:" + slot);
+            arguments.Add("/autoSelectCharacter:" + id);
         }
         foreach (string argument in arguments)
         {

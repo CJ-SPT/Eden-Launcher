@@ -212,8 +212,8 @@ public sealed class GroupLaunchTests : IDisposable
         await model.LaunchGroupCommand.ExecuteAsync(null);
 
         Assert.Equal(new long[] { 1, 2 }, _launcher.Launched);
-        Assert.Equal(1, _launcher.LaunchedPilotSlots[1]); // slot index of pilot 101
-        Assert.Equal(0, _launcher.LaunchedPilotSlots[2]); // default to first slot
+        Assert.Equal(101L, _launcher.LaunchedPilotIds[1]); // pilot 101 selected
+        Assert.Equal(100L, _launcher.LaunchedPilotIds[2]); // default to first pilot (PilotId=100)
     }
 
     [AvaloniaFact]
@@ -427,7 +427,7 @@ public sealed class GroupLaunchTests : IDisposable
         public HashSet<long> Running { get; } = [];
         public HashSet<long> FailLaunch { get; } = [];
         public List<long> Launched { get; } = [];
-        public Dictionary<long, int?> LaunchedPilotSlots { get; } = [];
+        public Dictionary<long, long?> LaunchedPilotIds { get; } = [];
         public List<LogLiteOptions?> LogLiteSettings { get; } = [];
         public Action? AfterLaunch { get; set; }
         public int RunningCount => Running.Count;
@@ -443,7 +443,7 @@ public sealed class GroupLaunchTests : IDisposable
             string? certificateAuthorityPath,
             CancellationToken cancellation,
             LogLiteOptions? logLite = null,
-            int? pilotSlot = null
+            long? pilotId = null
         )
         {
             Assert.Equal("ticket-" + session.AccountId, launch.Ticket);
@@ -453,7 +453,7 @@ public sealed class GroupLaunchTests : IDisposable
             }
             Running.Add(session.AccountId);
             Launched.Add(session.AccountId);
-            LaunchedPilotSlots[session.AccountId] = pilotSlot;
+            LaunchedPilotIds[session.AccountId] = pilotId;
             LogLiteSettings.Add(logLite);
             Changed?.Invoke();
             AfterLaunch?.Invoke();
