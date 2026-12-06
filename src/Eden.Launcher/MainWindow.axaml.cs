@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Eden.Launcher.Core;
 
@@ -26,25 +27,86 @@ public sealed partial class MainWindow : Window
 
     private void SubscribeToViewModel()
     {
-        if (DataContext is MainViewModel vm)
+        if (DataContext is not MainViewModel vm)
         {
-            vm.PropertyChanged -= OnViewModelPropertyChanged;
-            vm.PropertyChanged += OnViewModelPropertyChanged;
-            // Highlight the persisted pilot for the bound account.
-            if (vm.SelectedAccount is { } account)
-            {
-                RefreshPilotHighlights(account);
-            }
+            return;
         }
+
+        vm.PropertyChanged -= OnViewModelPropertyChanged;
+        vm.PropertyChanged += OnViewModelPropertyChanged;
+
+        foreach (var account in vm.Accounts)
+        {
+            account.PropertyChanged -= OnAccountPropertyChanged;
+            account.PropertyChanged += OnAccountPropertyChanged;
+        }
+
+        // Highlight the persisted pilot for the selected account.
+        RefreshPilotHighlights(vm.SelectedAccount);
     }
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainViewModel.SelectedAccount) && sender is MainViewModel vm)
+        if (sender is not MainViewModel vm)
         {
-            if (vm.SelectedAccount is { } account)
+            return;
+        }
+
+        if (e.PropertyName == nameof(MainViewModel.SelectedAccount))
+        {
+            // Unsubscribe from old account, subscribe to new account.
+            if (vm.Accounts is not null)
             {
-                RefreshPilotHighlights(account);
+                foreach (var account in vm.Accounts)
+                {
+                    account.PropertyChanged -= OnAccountPropertyChanged;
+                    account.PropertyChanged += OnAccountPropertyChanged;
+                }
+            }
+
+            // Defer until after layout so the pilot row containers exist in the visual tree.
+            Avalonia.Threading.Dispatcher.UIThread.Post(
+                () => RefreshPilotHighlights(vm.SelectedAccount),
+                Avalonia.Threading.DispatcherPriority.Render
+            );
+        }
+        else if (e.PropertyName == nameof(MainViewModel.Accounts))
+        {
+            foreach (var account in vm.Accounts)
+            {
+                account.PropertyChanged -= OnAccountPropertyChanged;
+                account.PropertyChanged += OnAccountPropertyChanged;
+            }
+        }
+    }
+
+    private void OnAccountPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (sender is not SavedAccount account || e.PropertyName != nameof(SavedAccount.DefaultPilotId))
+        {
+            return;
+        }
+
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => RefreshPilotHighlights(account), Avalonia.Threading.DispatcherPriority.Render);
+    }
+
+    private void RefreshPilotHighlights(SavedAccount? account)
+    {
+        if (account is null || DataContext is not MainViewModel)
+        {
+            return;
+        }
+
+        // Find all pilot row borders whose DataContext belongs to this account's pilot list.
+        var pilotId = account.DefaultPilotId;
+        foreach (var border in this.GetVisualDescendants().OfType<Border>())
+        {
+            if (border.DataContext is PilotReply pilot && account.Pilots.Contains(pilot))
+            {
+                border.Background =
+                    pilot.PilotId == pilotId
+                        ? new SolidColorBrush(Color.Parse("#1B2A30"))
+                        : new SolidColorBrush(Color.Parse("Transparent"));
             }
         }
     }
@@ -243,30 +305,8 @@ public sealed partial class MainWindow : Window
                 _lastPilotClickTime = now;
                 account.DefaultPilotId = pilot.PilotId;
                 viewModel.SelectedAccount = account;
-                RefreshPilotHighlights(account);
             }
             args.Handled = true;
-        }
-    }
-
-    private void RefreshPilotHighlights(SavedAccount account)
-    {
-        if (DataContext is not MainViewModel)
-        {
-            return;
-        }
-
-        // Find all pilot row borders whose DataContext belongs to this account's pilot list
-        var pilotId = account.DefaultPilotId;
-        foreach (var border in this.GetVisualDescendants().OfType<Border>())
-        {
-            if (border.DataContext is PilotReply pilot && account.Pilots.Contains(pilot))
-            {
-                border.Background =
-                    pilot.PilotId == pilotId
-                        ? new SolidColorBrush(Color.Parse("#1B2A30"))
-                        : new SolidColorBrush(Color.Parse("Transparent"));
-            }
         }
     }
 }
