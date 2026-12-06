@@ -82,12 +82,17 @@ public sealed partial class MainWindow : Window
 
     private void OnAccountPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (sender is not SavedAccount account || e.PropertyName != nameof(SavedAccount.DefaultPilotId))
+        if (
+            sender is not SavedAccount account
+            || DataContext is not MainViewModel vm
+            || !ReferenceEquals(vm.SelectedAccount, account)
+            || e.PropertyName is not (nameof(SavedAccount.DefaultPilotId) or nameof(SavedAccount.Pilots))
+        )
         {
             return;
         }
 
-        Avalonia.Threading.Dispatcher.UIThread.Post(() => RefreshPilotHighlights(account), Avalonia.Threading.DispatcherPriority.Render);
+        Dispatcher.UIThread.Post(() => RefreshPilotHighlights(vm.SelectedAccount), DispatcherPriority.Render);
     }
 
     private void RefreshPilotHighlights(SavedAccount? account)

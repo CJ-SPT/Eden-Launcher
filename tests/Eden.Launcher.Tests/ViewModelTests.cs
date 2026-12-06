@@ -240,6 +240,60 @@ public sealed class ViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task SwitchingAccountsDoesNotWaitForPilotRosters()
+    {
+        var pilot = new PilotReply(1, "Ace", "Alpha", null);
+        var api = new Api { PilotsResult = [pilot] };
+        var model = Create(api, new Credentials());
+        await model.InitializeAsync();
+        model.UserName = "First";
+        await model.AccountCommand.ExecuteAsync(null);
+        var first = model.Accounts.Single();
+        first.DefaultPilotId = pilot.PilotId;
+        model.OpenAccountCommand.Execute(null);
+        model.UserName = "Second";
+        api.SignInAccountId++;
+        await model.AccountCommand.ExecuteAsync(null);
+        var second = model.SelectedAccount;
+
+        var window = new MainWindow { DataContext = model };
+        window.Show();
+        try
+        {
+            var accounts = window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Classes.Contains("accounts"));
+            var delayedRoster = new TaskCompletionSource<IReadOnlyList<PilotReply>>();
+            api.PendingPilots = delayedRoster.Task;
+            accounts.SelectedItem = first;
+            Assert.False(model.IsBusy);
+            Assert.True(accounts.IsEnabled);
+            Assert.True(model.IsSignedIn);
+            Assert.Same(first, model.SelectedAccount);
+            Assert.Same(first, model.Accounts[0]);
+            Assert.Equal(pilot.PilotId, first.DefaultPilotId);
+            Assert.Equal(pilot, Assert.Single(first.Pilots));
+            Assert.Equal(3, api.PilotsCalls);
+
+            var updatedPilot = new PilotReply(2, "Nova", "Omega", null);
+            api.PendingPilots = null;
+            api.PilotsResult = [updatedPilot];
+            accounts.SelectedItem = second;
+            Assert.False(model.IsBusy);
+            Assert.Same(second, model.SelectedAccount);
+            Assert.Equal("Second", model.UserName);
+            Assert.Equal(updatedPilot, Assert.Single(second!.Pilots));
+
+            delayedRoster.SetResult([]);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            Assert.Equal(pilot, Assert.Single(first.Pilots));
+            Assert.Equal(updatedPilot, Assert.Single(second.Pilots));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task PlayUsesDefaultPilotIdWhenSet()
     {
         string root = Directory.CreateTempSubdirectory("eden-launch-").FullName;
@@ -290,7 +344,8 @@ public sealed class ViewModelTests
             Directory.CreateDirectory(Path.Combine(root, "tq"));
             byte[] prefix = [1, 2, 3, 4];
             await File.WriteAllBytesAsync(Path.Combine(root, "tq", "manifest.dat"), prefix, TestContext.Current.CancellationToken);
-            var api = new Api { PilotsResult = [new PilotReply(1, "Ace", "Alpha", null), new PilotReply(2, "Nova", "Alpha", null)] };
+            var delayedRoster = new TaskCompletionSource<IReadOnlyList<PilotReply>>();
+            var api = new Api { PendingPilots = delayedRoster.Task };
             var credentials = new Credentials();
             var launcher = new Launcher();
             var build = new ClientBuild([], prefix.Length, Convert.ToHexString(SHA256.HashData(prefix)));
@@ -307,7 +362,10 @@ public sealed class ViewModelTests
 
             model.ClientRoot = root;
             await model.UseClientCommand.ExecuteAsync(null);
-            await model.PlayCommand.ExecuteAsync(null);
+            var play = model.PlayCommand.ExecuteAsync(null);
+            Assert.False(play.IsCompleted);
+            delayedRoster.SetResult([new PilotReply(1, "Ace", "Alpha", null), new PilotReply(2, "Nova", "Alpha", null)]);
+            await play;
 
             Assert.Single(launcher.LaunchedAccountPilotIds);
             Assert.Equal(1L, launcher.LaunchedAccountPilotIds[0].PilotId);
@@ -855,9 +913,11 @@ public sealed class ViewModelTests
         public long SessionExpiry { get; set; } = long.MaxValue;
         public int RefreshCalls { get; private set; }
         public int SignInCalls { get; private set; }
+        public long SignInAccountId { get; set; } = 1000003;
         public string? LaunchedAccess { get; private set; }
         public List<string> LaunchAttempts { get; } = [];
         public List<PilotReply> PilotsResult { get; set; } = [];
+        public Task<IReadOnlyList<PilotReply>>? PendingPilots { get; set; }
         public int PilotsCalls { get; private set; }
         public string? PilotsAccessToken { get; private set; }
         public static ServerReply Server => new("test", "Test", 1, ClientBuild.Number, "localhost:26000", "http://localhost:26001");
@@ -877,7 +937,7 @@ public sealed class ViewModelTests
         {
             SignInCalls++;
             return Task.FromResult(
-                new SessionReply(1000003, request.UserName, "access", SessionExpiry, request.RememberMe ? "refresh" : null, true)
+                new SessionReply(SignInAccountId, request.UserName, "access", SessionExpiry, request.RememberMe ? "refresh" : null, true)
             );
         }
 
@@ -918,7 +978,7 @@ public sealed class ViewModelTests
         {
             PilotsCalls++;
             PilotsAccessToken = accessToken;
-            return Task.FromResult<IReadOnlyList<PilotReply>>(PilotsResult);
+            return PendingPilots ?? Task.FromResult<IReadOnlyList<PilotReply>>(PilotsResult);
         }
 
         public void Dispose() { }

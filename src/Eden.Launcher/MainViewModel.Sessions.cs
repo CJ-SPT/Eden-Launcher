@@ -4,6 +4,56 @@ namespace Eden.Launcher;
 
 public partial class MainViewModel
 {
+    private CancellationTokenSource? _pilotLoadCancellation;
+    private Task _pilotLoad = Task.CompletedTask;
+
+    private void StartPilotLoad(SavedAccount account, string accessToken)
+    {
+        CancelPilotLoad();
+        var cancellation = new CancellationTokenSource();
+        _pilotLoadCancellation = cancellation;
+        _pilotLoad = LoadPilotsAsync(account, ApiAddress, CertificateAuthorityPath.Trim(), accessToken, cancellation);
+    }
+
+    private void CancelPilotLoad()
+    {
+        var cancellation = _pilotLoadCancellation;
+        _pilotLoadCancellation = null;
+        _pilotLoad = Task.CompletedTask;
+        cancellation?.Cancel();
+    }
+
+    private async Task LoadPilotsAsync(
+        SavedAccount account,
+        string address,
+        string authority,
+        string accessToken,
+        CancellationTokenSource cancellation
+    )
+    {
+        try
+        {
+            using var api = _apiFactory(address, authority);
+            var pilots = await api.PilotsAsync(accessToken, cancellation.Token);
+            if (!cancellation.IsCancellationRequested && !account.Pilots.SequenceEqual(pilots))
+            {
+                account.Pilots = pilots;
+            }
+        }
+        catch (Exception error) when (error is OperationCanceledException || IsOperationError(error))
+        {
+            // Keep the last roster when the server cannot refresh it.
+        }
+        finally
+        {
+            if (ReferenceEquals(_pilotLoadCancellation, cancellation))
+            {
+                _pilotLoadCancellation = null;
+            }
+            cancellation.Dispose();
+        }
+    }
+
     private async Task RestoreRememberedSessionAsync(CancellationToken cancellation)
     {
         if (!WorldReady || IsSignedIn)

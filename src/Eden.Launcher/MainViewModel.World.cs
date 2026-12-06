@@ -45,6 +45,7 @@ public partial class MainViewModel
 
     private void WaitForWorld(string state, Uri? setupUri)
     {
+        CancelPilotLoad();
         ServerWorldStatus = state;
         WorldSetupUri = setupUri;
         AdministrationUri = null;

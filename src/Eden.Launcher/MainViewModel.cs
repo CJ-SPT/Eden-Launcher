@@ -305,6 +305,7 @@ public partial class MainViewModel : ObservableObject
     private Task SelectAccountAsync(SavedAccount account) =>
         RunAsync(async cancellation =>
         {
+            CancelPilotLoad();
             _session = null;
             IsSignedIn = false;
             UserName = account.UserName;
@@ -408,6 +409,7 @@ public partial class MainViewModel : ObservableObject
 
     private void ResetConnection()
     {
+        CancelPilotLoad();
         ServerWorldStatus = null;
         WorldSetupUri = null;
         AdministrationUri = null;
@@ -598,38 +600,22 @@ public partial class MainViewModel : ObservableObject
         var savedIndex = _savedAccounts.FindIndex(saved =>
             saved.ServerProfileId == SelectedServer!.Id && saved.AccountId == session.AccountId
         );
-        SavedAccount account;
-        if (savedIndex >= 0)
-        {
-            // Preserve the saved account's DefaultPilotId and Pilots; only refresh
-            // the mutable session fields. Creating a new record here would discard
-            // the pilot preselection the user chose.
-            account = _savedAccounts[savedIndex] with
-            {
-                UserName = session.UserName,
-                Developer = session.Developer,
-            };
-            await LoadPilotsAsync(account, session.AccessToken);
-            _savedAccounts[savedIndex] = account;
-        }
-        else
-        {
-            account = new SavedAccount(SelectedServer!.Id, session.AccountId, session.UserName, session.Developer);
-            await LoadPilotsAsync(account, session.AccessToken);
-            _savedAccounts.Add(account);
-        }
-        var old = Accounts.FirstOrDefault(saved => saved.AccountId == account.AccountId);
+        var saved = savedIndex >= 0 ? _savedAccounts[savedIndex] : null;
+        var account =
+            saved is not null && saved.UserName == session.UserName && saved.Developer == session.Developer
+                ? saved
+                : new SavedAccount(SelectedServer!.Id, session.AccountId, session.UserName, session.Developer)
+                {
+                    DefaultPilotId = saved?.DefaultPilotId,
+                    IsRunning = saved?.IsRunning ?? false,
+                    Pilots = saved?.Pilots ?? [],
+                };
         _selectingAccount = true;
         try
         {
-            if (old is not null)
+            if (saved is null)
             {
-                var index = Accounts.IndexOf(old);
-                Accounts.RemoveAt(index);
-                Accounts.Insert(index, account);
-            }
-            else
-            {
+                _savedAccounts.Add(account);
                 var insertIndex = Accounts.Count;
                 for (var i = 0; i < Accounts.Count; i++)
                 {
@@ -641,6 +627,11 @@ public partial class MainViewModel : ObservableObject
                 }
                 Accounts.Insert(insertIndex, account);
             }
+            else if (!ReferenceEquals(saved, account))
+            {
+                _savedAccounts[savedIndex] = account;
+                Accounts[Accounts.IndexOf(saved)] = account;
+            }
             SelectedAccount = account;
         }
         finally
@@ -651,21 +642,8 @@ public partial class MainViewModel : ObservableObject
         ShowAccountDialog = false;
         OnPropertyChanged(nameof(HasAccounts));
         OnPropertyChanged(nameof(ShowFirstAccountHint));
+        StartPilotLoad(account, session.AccessToken);
         await SaveCoreAsync();
-    }
-
-    private async Task LoadPilotsAsync(SavedAccount account, string accessToken)
-    {
-        try
-        {
-            using var api = _apiFactory(ApiAddress, CertificateAuthorityPath.Trim());
-            account.Pilots = await api.PilotsAsync(accessToken, CancellationToken.None);
-        }
-        catch
-        {
-            // Pilots are supplementary; a failure must not block sign-in.
-            account.Pilots = [];
-        }
     }
 
     [RelayCommand]
@@ -694,6 +672,7 @@ public partial class MainViewModel : ObservableObject
             _savedAccounts.Clear();
             _savedAccounts.AddRange(remaining);
             _sessions.Remove(key);
+            CancelPilotLoad();
             _session = null;
             _sessionAddress = null;
             IsSignedIn = false;
@@ -756,15 +735,9 @@ public partial class MainViewModel : ObservableObject
         });
 
     [RelayCommand(CanExecute = nameof(CanPlay))]
-    private Task PlayAsync() => LaunchGameAsync(pilotId: accountWithDefaultPilot());
+    private Task PlayAsync() => LaunchGameAsync(pilotId: null, useAccountPilot: true);
 
-    private long? accountWithDefaultPilot()
-    {
-        var account = SelectedAccount ?? throw new InvalidOperationException("Choose an account before launching the game.");
-        return account.DefaultPilotId ?? account.Pilots.FirstOrDefault()?.PilotId;
-    }
-
-    private async Task LaunchGameAsync(long? pilotId)
+    private async Task LaunchGameAsync(long? pilotId, bool useAccountPilot = false)
     {
         await RunAsync(async cancellation =>
         {
@@ -782,6 +755,14 @@ public partial class MainViewModel : ObservableObject
                 return;
             }
             var request = await _build.CreateLaunchRequestAsync(root, server, cancellation);
+            if (useAccountPilot)
+            {
+                if (account.DefaultPilotId is null && account.Pilots.Count == 0)
+                {
+                    await _pilotLoad.WaitAsync(cancellation);
+                }
+                pilotId = account.DefaultPilotId ?? account.Pilots.FirstOrDefault()?.PilotId;
+            }
             var result = await RequestLaunchAsync(api, address, account, session, request, cancellation);
             if (result is null)
             {
