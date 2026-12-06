@@ -208,7 +208,11 @@
                           <TextBlock Text="{Binding Caption}" Classes="muted" FontSize="10" />
                         </StackPanel>
                       </Grid>
-                      <ItemsControl ItemsSource="{Binding Pilots}" Margin="0,4,0,0">
+                      <ItemsControl
+                        ItemsSource="{Binding Pilots}"
+                        Margin="0,4,0,0"
+                        IsVisible="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=IsSelected}"
+                      >
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="core:PilotReply">
                             <Border PointerPressed="OnPilotSelected" Padding="4" CornerRadius="3">

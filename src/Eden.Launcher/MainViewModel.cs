@@ -533,6 +533,12 @@ public partial class MainViewModel : ObservableObject
         await SaveSettingsAsync(profile, _savedAccounts.ToArray());
     }
 
+    /// <summary>
+    /// Saves all launcher settings including per-account default pilot selections.
+    /// Called when a pilot is selected so the choice persists across restarts.
+    /// </summary>
+    public Task SaveSettingsAsync() => SaveCoreAsync();
+
     private async Task SaveSettingsAsync(ServerProfile profile, IReadOnlyList<SavedAccount> accounts)
     {
         int index = Servers.IndexOf(SelectedServer!);
