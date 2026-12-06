@@ -182,7 +182,6 @@
               Padding="0"
               IsEnabled="{Binding CanWork}"
               AutomationProperties.Name="Accounts"
-              PointerPressed="OnAccountCardDoubleTapped"
             >
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="core:SavedAccount">

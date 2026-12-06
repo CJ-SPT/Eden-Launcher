@@ -9,7 +9,14 @@ namespace Eden.Launcher;
 
 public sealed partial class MainWindow : Window
 {
-    public MainWindow() => InitializeComponent();
+    private DateTime _lastClickTime;
+    private SavedAccount? _lastClickedAccount;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        AddHandler(PointerPressedEvent, OnAccountCardDoubleTapped, handledEventsToo: true);
+    }
 
     private void DragWindow(object? sender, PointerPressedEventArgs args)
     {
@@ -103,9 +110,6 @@ public sealed partial class MainWindow : Window
         var result = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = false });
         return result.Count == 1 ? result[0].TryGetLocalPath() : null;
     }
-
-    private DateTime _lastClickTime;
-    private SavedAccount? _lastClickedAccount;
 
     private void OnAccountCardDoubleTapped(object? sender, PointerPressedEventArgs args)
     {
