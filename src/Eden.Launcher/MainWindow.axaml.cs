@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Eden.Launcher.Core;
 
 namespace Eden.Launcher;
 
@@ -101,5 +102,19 @@ public sealed partial class MainWindow : Window
     {
         var result = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = false });
         return result.Count == 1 ? result[0].TryGetLocalPath() : null;
+    }
+
+    private void OnAccountCardDoubleTapped(object? sender, PointerPressedEventArgs args)
+    {
+        if (args.ClickCount != 2 || DataContext is not MainViewModel viewModel || sender is not Border border)
+        {
+            return;
+        }
+
+        if (border.DataContext is SavedAccount account)
+        {
+            viewModel.SelectedAccount = account;
+            viewModel.PrimaryActionCommand.Execute(null);
+        }
     }
 }
