@@ -589,17 +589,27 @@ public partial class MainViewModel : ObservableObject
         Password = "";
         ConfirmPassword = "";
         DeveloperCode = "";
-        var account = new SavedAccount(SelectedServer!.Id, session.AccountId, session.UserName, session.Developer);
-        await LoadPilotsAsync(account, session.AccessToken);
         var savedIndex = _savedAccounts.FindIndex(saved =>
-            saved.ServerProfileId == account.ServerProfileId && saved.AccountId == account.AccountId
+            saved.ServerProfileId == SelectedServer!.Id && saved.AccountId == session.AccountId
         );
+        SavedAccount account;
         if (savedIndex >= 0)
         {
+            // Preserve the saved account's DefaultPilotId and Pilots; only refresh
+            // the mutable session fields. Creating a new record here would discard
+            // the pilot preselection the user chose.
+            account = _savedAccounts[savedIndex] with
+            {
+                UserName = session.UserName,
+                Developer = session.Developer,
+            };
+            await LoadPilotsAsync(account, session.AccessToken);
             _savedAccounts[savedIndex] = account;
         }
         else
         {
+            account = new SavedAccount(SelectedServer!.Id, session.AccountId, session.UserName, session.Developer);
+            await LoadPilotsAsync(account, session.AccessToken);
             _savedAccounts.Add(account);
         }
         var old = Accounts.FirstOrDefault(saved => saved.AccountId == account.AccountId);
