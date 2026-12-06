@@ -159,31 +159,36 @@ public sealed partial class MainWindow : Window
 
     private void OnPilotSelected(object? sender, PointerPressedEventArgs args)
     {
-        if (DataContext is not MainViewModel viewModel)
+        if (DataContext is not MainViewModel viewModel || sender is not Border pilotRow)
         {
             return;
         }
 
-        // Walk up the visual tree to find both the PilotReply and the SavedAccount
-        var element = args.Source as Avalonia.Controls.Control;
-        PilotReply? pilot = null;
-        SavedAccount? account = null;
-        while (element != null && (pilot == null || account == null))
+        // The Border's DataContext is the PilotReply for this row
+        if (pilotRow.DataContext is not PilotReply pilot)
         {
-            if (pilot == null && element.DataContext is PilotReply p)
-            {
-                pilot = p;
-            }
-            if (account == null && element.DataContext is SavedAccount acc)
+            return;
+        }
+
+        // Walk up from the pilot row to find the parent SavedAccount (ListBoxItem or account card Border)
+        SavedAccount? account = null;
+        var element = pilotRow.Parent as Avalonia.Controls.Control;
+        while (element != null && account == null)
+        {
+            if (element.DataContext is SavedAccount acc)
             {
                 account = acc;
             }
-            element = element.Parent as Avalonia.Controls.Control;
+            else
+            {
+                element = element.Parent as Avalonia.Controls.Control;
+            }
         }
 
-        if (account is not null && pilot is not null)
+        if (account is not null)
         {
             account.DefaultPilotId = pilot.PilotId;
+            viewModel.SelectedAccount = account;
             RefreshPilotHighlights(account);
             args.Handled = true;
         }
@@ -204,7 +209,7 @@ public sealed partial class MainWindow : Window
             {
                 border.Background =
                     pilot.PilotId == pilotId
-                        ? new SolidColorBrush(Color.Parse("#1B3036"))
+                        ? new SolidColorBrush(Color.Parse("#3E5C6E"))
                         : new SolidColorBrush(Color.Parse("Transparent"));
             }
         }
