@@ -7,6 +7,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Eden.Launcher.Core;
@@ -207,7 +209,8 @@ public sealed class ViewModelTests
     [AvaloniaFact]
     public async Task PilotsRenderOnTheAccountCard()
     {
-        var api = new Api { PilotsResult = [new PilotReply(1, "Ace", "Alpha", null), new PilotReply(2, "Nova", "Alpha", null)] };
+        var location = new PilotLocation("Region", "Constellation", "System", "Station");
+        var api = new Api { PilotsResult = [new PilotReply(1, "Ace", "Alpha", location), new PilotReply(2, "Nova", "Alpha", location)] };
         var credentials = new Credentials();
         var model = Create(api, credentials);
         await model.InitializeAsync();
@@ -232,10 +235,103 @@ public sealed class ViewModelTests
                 .OfType<ItemsControl>()
                 .Single(ic => ic.ItemsSource == model.Accounts.Single().Pilots);
             Assert.Equal(2, itemsControl.Items.Count);
+            var rows = itemsControl.GetVisualDescendants().OfType<Border>().Where(border => border.Classes.Contains("pilot-row")).ToArray();
+            Assert.Equal(2, rows.Length);
+            Assert.Contains("chosen", rows[0].Classes);
+            Assert.DoesNotContain("chosen", rows[1].Classes);
+
+            var position = rows[1].TranslatePoint(new Point(20, 20), window)!.Value;
+            window.MouseDown(position, MouseButton.Left);
+            window.MouseUp(position, MouseButton.Left);
+            Assert.Equal(2L, model.SelectedAccount!.DefaultPilotId);
+            Assert.DoesNotContain("chosen", rows[0].Classes);
+            Assert.Contains("chosen", rows[1].Classes);
+            Assert.True(rows[1].GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "Station").IsEffectivelyVisible);
+            Assert.False(rows[0].GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "Station").IsEffectivelyVisible);
         }
         finally
         {
             window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task AccountCardPortraitsUseTheActiveClientCacheAndFallBackWhenMissing()
+    {
+        var root = Directory.CreateTempSubdirectory("eden-portrait-test-");
+        var api = new Api { PilotsResult = [new PilotReply(1, "Ace", "Omega", null), new PilotReply(2, "Nova", "Omega", null)] };
+        var model = Create(api, new Credentials());
+        await model.InitializeAsync();
+        model.UserName = "Developer";
+        await model.AccountCommand.ExecuteAsync(null);
+        var rendered = root.CreateSubdirectory("Storage").CreateSubdirectory("scene_portraits");
+        var submitted = root.CreateSubdirectory("Pictures").CreateSubdirectory("Characters");
+        foreach (string path in new[] { Path.Combine(rendered.FullName, "1_128x128.jpg"), Path.Combine(submitted.FullName, "2_256.jpg") })
+        {
+            using var fixture = AssetLoader.Open(new Uri("avares://Eden.Desktop/Assets/eve-feature.jpg"));
+            using var target = File.Create(path);
+            fixture.CopyTo(target);
+        }
+        model.PortraitCacheDirectory = root.FullName;
+        var window = new MainWindow { DataContext = model };
+        window.Show();
+        try
+        {
+            var portraits = window.GetVisualDescendants().OfType<PilotPortrait>().ToArray();
+            Assert.Equal(2, portraits.Length);
+            Assert.All(portraits, portrait => Assert.NotNull(portrait.Source));
+            Assert.Equal("Omega", model.SelectedAccount!.CloneGrade);
+            model.PortraitCacheDirectory = Path.Combine(root.FullName, "another-cache");
+            Assert.All(portraits, portrait => Assert.Null(portrait.Source));
+            model.PortraitCacheDirectory = root.FullName;
+            Assert.All(portraits, portrait => Assert.NotNull(portrait.Source));
+        }
+        finally
+        {
+            window.Close();
+            root.Delete(recursive: true);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AccountCardDoubleClickHonorsPilotPreselection(bool clickPilot)
+    {
+        var root = Directory.CreateTempSubdirectory("eden-portrait-launch-test-");
+        var manifest = root.CreateSubdirectory("tq");
+        byte[] prefix = [1, 2, 3, 4];
+        await File.WriteAllBytesAsync(Path.Combine(manifest.FullName, "manifest.dat"), prefix, TestContext.Current.CancellationToken);
+        var build = new ClientBuild([], prefix.Length, Convert.ToHexString(SHA256.HashData(prefix)));
+        var api = new Api { PilotsResult = [new PilotReply(44, "Ace", "Alpha", null)] };
+        var launcher = new Launcher();
+        var model = new MainViewModel(new Settings(), new Credentials(), new Installation(), launcher, (_, _) => api, build);
+        await model.InitializeAsync();
+        model.UserName = "Developer";
+        await model.AccountCommand.ExecuteAsync(null);
+        model.ClientRoot = root.FullName;
+        await model.UseClientCommand.ExecuteAsync(null);
+        var window = new MainWindow { DataContext = model };
+        window.Show();
+        try
+        {
+            var target = window
+                .GetVisualDescendants()
+                .OfType<Border>()
+                .Single(border => border.Classes.Contains(clickPilot ? "pilot-row" : "account-footer"));
+            var position = target.TranslatePoint(new Point(20, 10), window)!.Value;
+            for (int click = 0; click < 2; click++)
+            {
+                window.MouseDown(position, MouseButton.Left);
+                window.MouseUp(position, MouseButton.Left);
+            }
+            var launch = await launcher.FirstPilotLaunch.Task.WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+            Assert.Equal((model.SelectedAccount!.AccountId, clickPilot ? (long?)44 : null), launch);
+        }
+        finally
+        {
+            window.Close();
+            root.Delete(recursive: true);
         }
     }
 
@@ -926,6 +1022,7 @@ public sealed class ViewModelTests
         public LogLiteOptions? LogLite { get; private set; }
         public List<long?> LaunchedPilotIds { get; } = [];
         public List<(long AccountId, long? PilotId)> LaunchedAccountPilotIds { get; } = [];
+        public TaskCompletionSource<(long AccountId, long? PilotId)> FirstPilotLaunch { get; } = new();
         public int RunningCount => 0;
 
         public bool IsRunning(string serverId, long accountId) => false;
@@ -952,6 +1049,7 @@ public sealed class ViewModelTests
             LaunchedPilotIds.Add(pilotId);
             LaunchedAccountPilotIds.Add((session.AccountId, pilotId));
             LogLite = logLite;
+            FirstPilotLaunch.TrySetResult((session.AccountId, pilotId));
             return Task.CompletedTask;
         }
     }

@@ -36,7 +36,7 @@ public partial class MainViewModel
         {
             using var api = _apiFactory(address, authority);
             var pilots = await api.PilotsAsync(accessToken, cancellation.Token);
-            if (!cancellation.IsCancellationRequested && !account.Pilots.SequenceEqual(pilots))
+            if (!cancellation.IsCancellationRequested && (!account.HasLoadedRoster || !account.Pilots.SequenceEqual(pilots)))
             {
                 account.Pilots = pilots;
             }

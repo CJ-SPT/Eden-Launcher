@@ -38,24 +38,43 @@
       <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
     <Style Selector="ListBox.accounts ListBoxItem /template/ ContentPresenter">
-      <Setter Property="Background" Value="#A00D1216" />
-      <Setter Property="BorderBrush" Value="#2C373D" />
-      <Setter Property="BorderThickness" Value="2,0,0,0" />
-      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Background" Value="#EC151A1D" />
+      <Setter Property="BorderBrush" Value="#344047" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
     </Style>
     <Style Selector="ListBox.accounts ListBoxItem:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="#1B2A30" />
     </Style>
     <Style Selector="ListBox.accounts ListBoxItem:selected /template/ ContentPresenter">
-      <Setter Property="Background" Value="#1B3036" />
+      <Setter Property="Background" Value="#172529" />
+      <Setter Property="BorderBrush" Value="#48797E" />
+    </Style>
+    <Style Selector="Border.pilot-row">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="StackPanel.pilot-location">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Border.pilot-row:pointerover">
+      <Setter Property="Background" Value="#203339" />
+    </Style>
+    <Style Selector="Border.pilot-row.chosen">
+      <Setter Property="Background" Value="#243D42" />
       <Setter Property="BorderBrush" Value="#59C7CF" />
+    </Style>
+    <Style Selector="Border.pilot-row.chosen TextBlock.pilot-name">
+      <Setter Property="Foreground" Value="#8EE4E7" />
+    </Style>
+    <Style Selector="Border.pilot-row.chosen StackPanel.pilot-location">
+      <Setter Property="IsVisible" Value="True" />
     </Style>
   </Window.Styles>
   <Window.Resources>
     <converters:BoolToBrushConverter x:Key="BoolToBrushConverter" />
-    <converters:CloneGradeConverter x:Key="CloneGradeConverter" />
     <converters:LocationLineOneConverter x:Key="LocationLineOneConverter" />
-    <converters:DefaultPilotBackgroundConverter x:Key="DefaultPilotBackgroundConverter" />
+    <converters:SelectedPilotConverter x:Key="SelectedPilotConverter" />
   </Window.Resources>
   <Grid RowDefinitions="52,*,50" ColumnDefinitions="72,*">
     <Border Grid.ColumnSpan="2" Background="#111111">
@@ -179,75 +198,125 @@
               SelectedItem="{Binding SelectedAccount}"
               Background="Transparent"
               BorderThickness="0"
-              MaxHeight="264"
+              MaxHeight="350"
               Padding="0"
+              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
               IsEnabled="{Binding CanSelectAccount}"
               AutomationProperties.Name="Accounts"
             >
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="core:SavedAccount">
                   <Border
-                    Padding="14,16"
-                    MinHeight="80"
                     BorderBrush="{Binding IsRunning, Converter={StaticResource BoolToBrushConverter}}"
-                    BorderThickness="2,0,0,0"
+                    BorderThickness="0,0,0,2"
+                    PointerPressed="OnAccountCardDoubleTapped"
                   >
-                    <StackPanel Spacing="8">
-                      <Grid ColumnDefinitions="44,*" ColumnSpacing="12">
-                        <Border Background="#264149" Width="44" Height="44" CornerRadius="3">
-                          <TextBlock
-                            Text="{Binding Initial}"
-                            Foreground="#72DDE2"
-                            FontSize="22"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                          />
-                        </Border>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
-                          <TextBlock Text="{Binding UserName}" FontWeight="Bold" FontSize="14" TextTrimming="CharacterEllipsis" />
-                          <TextBlock Text="{Binding Caption}" Classes="muted" FontSize="10" />
-                        </StackPanel>
-                      </Grid>
-                      <ItemsControl
-                        ItemsSource="{Binding Pilots}"
-                        Margin="0,4,0,0"
-                        IsVisible="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=IsSelected}"
-                      >
+                    <StackPanel>
+                      <ItemsControl ItemsSource="{Binding Pilots}" IsVisible="{Binding HasPilots}" Margin="7,7,7,5">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="core:PilotReply">
-                            <Border PointerPressed="OnPilotSelected" Padding="4" CornerRadius="3">
-                              <StackPanel Spacing="2" Margin="0,0,0,4">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24" VerticalAlignment="Center">
+                            <Border
+                              Classes="pilot-row"
+                              BorderThickness="2,0,0,0"
+                              CornerRadius="3"
+                              Padding="6"
+                              PointerPressed="OnPilotSelected"
+                              AutomationProperties.Name="{Binding Name}"
+                            >
+                              <Classes.chosen>
+                                <MultiBinding Converter="{StaticResource SelectedPilotConverter}">
+                                  <Binding Path="PilotId" />
+                                  <Binding Path="$parent[ListBoxItem].((core:SavedAccount)DataContext).PreferredPilotId" />
+                                  <Binding Path="$parent[ListBoxItem].IsSelected" />
+                                </MultiBinding>
+                              </Classes.chosen>
+                              <Grid ColumnDefinitions="48,*" ColumnSpacing="10">
+                                <Border Height="48" Width="48" CornerRadius="3" ClipToBounds="True" Background="#293A41">
+                                  <Panel>
+                                    <PathIcon
+                                      Width="26"
+                                      Height="26"
+                                      Foreground="#82959F"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"
+                                      Data="M12,3 A4,4 0 1 1 12,11 A4,4 0 1 1 12,3 M4,21 V19 A8,7 0 0 1 20,19 V21 Z"
+                                    />
+                                    <local:PilotPortrait
+                                      PilotId="{Binding PilotId}"
+                                      CacheDirectory="{Binding $parent[Window].((local:MainViewModel)DataContext).PortraitCacheDirectory}"
+                                      Stretch="UniformToFill"
+                                      IsHitTestVisible="False"
+                                    />
+                                  </Panel>
+                                </Border>
+                                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
                                   <TextBlock
                                     Text="{Binding Name}"
-                                    FontWeight="Bold"
-                                    FontSize="12"
-                                    HorizontalAlignment="Left"
-                                    VerticalAlignment="Center"
+                                    Classes="pilot-name"
+                                    FontWeight="SemiBold"
+                                    FontSize="14"
                                     TextTrimming="CharacterEllipsis"
+                                    ToolTip.Tip="{Binding Name}"
                                   />
-                                  <TextBlock
-                                    Text="{Binding CloneGrade, Converter={StaticResource CloneGradeConverter}}"
-                                    Classes="muted"
-                                    FontSize="10"
-                                    HorizontalAlignment="Right"
-                                    VerticalAlignment="Center"
-                                  />
-                                </Grid>
-                                <StackPanel Spacing="1" Margin="0,2,0,0">
-                                  <TextBlock
-                                    Text="{Binding Location, Converter={StaticResource LocationLineOneConverter}}"
-                                    Classes="muted"
-                                    FontSize="9"
-                                    TextWrapping="Wrap"
-                                  />
-                                  <TextBlock Text="{Binding Location.Station}" Classes="muted" FontSize="9" TextWrapping="Wrap" />
+                                  <StackPanel Classes="pilot-location" Spacing="1">
+                                    <TextBlock
+                                      Text="{Binding Location, Converter={StaticResource LocationLineOneConverter}}"
+                                      IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                      Classes="muted"
+                                      FontSize="10"
+                                      TextTrimming="CharacterEllipsis"
+                                    />
+                                    <TextBlock
+                                      Text="{Binding Location.Station}"
+                                      IsVisible="{Binding Location.Station, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                      Classes="muted"
+                                      FontSize="10"
+                                      TextTrimming="CharacterEllipsis"
+                                      ToolTip.Tip="{Binding Location.Station}"
+                                    />
+                                  </StackPanel>
                                 </StackPanel>
-                              </StackPanel>
+                              </Grid>
                             </Border>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
+                      <TextBlock
+                        Text="{Binding RosterStatus}"
+                        IsVisible="{Binding !HasPilots}"
+                        Margin="13,13,13,12"
+                        Classes="muted"
+                        FontSize="12"
+                      />
+                      <Border
+                        Classes="account-footer"
+                        Background="#8010181D"
+                        BorderBrush="#35454C"
+                        BorderThickness="0,1,0,0"
+                        Padding="12,7"
+                      >
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="9">
+                          <TextBlock
+                            Text="{Binding UserName}"
+                            Classes="muted"
+                            FontSize="11"
+                            TextTrimming="CharacterEllipsis"
+                            ToolTip.Tip="{Binding UserName}"
+                            VerticalAlignment="Center"
+                          />
+                          <TextBlock
+                            Grid.Column="1"
+                            Text="Developer"
+                            IsVisible="{Binding Developer}"
+                            Classes="muted"
+                            FontSize="10"
+                            VerticalAlignment="Center"
+                          />
+                          <Border Grid.Column="2" Background="#293A41" CornerRadius="3" Padding="6,2" IsVisible="{Binding HasPilots}">
+                            <TextBlock Text="{Binding CloneGrade}" FontSize="10" FontWeight="SemiBold" Foreground="#D0DFE6" />
+                          </Border>
+                        </Grid>
+                      </Border>
                     </StackPanel>
                   </Border>
                 </DataTemplate>

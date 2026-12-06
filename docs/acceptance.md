@@ -2,6 +2,32 @@
 
 Automated results, launcher UI checks and native-client observations are recorded separately. The historical native-client checks below were stopped by the user with Escape before final gameplay acceptance.
 
+## Character portraits on account cards
+
+Loaded rosters lead with character portraits, names and the selected pilot's location. The footer shows the account name and
+Alpha or Omega status. The launcher reads the client's submitted and rendered portrait JPEGs for the connected game host and
+shows a silhouette while the portrait is missing.
+
+### Automated validation
+
+Tool and solution restore, the isolated Debug build (2.28 seconds, zero warnings and errors), formatting and diff checks
+passed. The exact methods `PilotsRenderOnTheAccountCard`, `AccountCardPortraitsUseTheActiveClientCacheAndFallBackWhenMissing`
+and `AccountCardDoubleClickHonorsPilotPreselection` passed four cases in 815 ms, including both double-click targets. A
+headless Skia render used an installed build 3662168 cache and showed both cached portraits and the missing-image silhouette.
+
+The `ViewModelTests`, `GroupLaunchTests` and `ApiAndLaunchTests` filter passed 69 cases in one second on rerun. The
+`/relative/path` case failed its expected error message and reproduced on the unchanged baseline. The earlier run also hit
+an intermittent Avalonia test cleanup error that cleared on rerun. With the existing address-message theory excluded,
+all 66 selected cases passed in one second. The full suite was not run.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+Return to the rebuilt launcher after visiting character selection in the game and confirm that cached portraits appear.
+
 ## Remove accounts without an active session
 
 The selected account can be removed when the launcher starts offline or the saved account requires sign-in. Close the sign-in

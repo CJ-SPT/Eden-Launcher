@@ -2,9 +2,7 @@ using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Media;
 using Avalonia.Platform.Storage;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Eden.Launcher.Core;
 
@@ -12,107 +10,48 @@ namespace Eden.Launcher;
 
 public sealed partial class MainWindow : Window
 {
-    private DateTime _lastClickTime;
     private SavedAccount? _lastClickedAccount;
-    private DateTime _lastPilotClickTime;
-    private PilotReply? _lastClickedPilot;
+    private long? _lastClickedPilotId;
+    private MainViewModel? _viewModel;
 
     public MainWindow()
     {
         InitializeComponent();
-        AddHandler(PointerPressedEvent, OnAccountCardDoubleTapped, handledEventsToo: true);
-        DataContextChanged += (_, _) => SubscribeToViewModel();
-        SubscribeToViewModel();
-    }
-
-    private void SubscribeToViewModel()
-    {
-        if (DataContext is not MainViewModel vm)
+        DataContextChanged += (_, _) =>
         {
-            return;
-        }
-
-        vm.PropertyChanged -= OnViewModelPropertyChanged;
-        vm.PropertyChanged += OnViewModelPropertyChanged;
-
-        foreach (var account in vm.Accounts)
+            if (_viewModel is not null)
+            {
+                _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            }
+            _viewModel = DataContext as MainViewModel;
+            if (_viewModel is not null)
+            {
+                _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+            }
+        };
+        Activated += (_, _) => RefreshPortraits();
+        Closed += (_, _) =>
         {
-            account.PropertyChanged -= OnAccountPropertyChanged;
-            account.PropertyChanged += OnAccountPropertyChanged;
-        }
-
-        // Highlight the persisted pilot for the selected account.
-        RefreshPilotHighlights(vm.SelectedAccount);
+            if (_viewModel is not null)
+            {
+                _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            }
+        };
     }
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (sender is not MainViewModel vm)
+        if (e.PropertyName == nameof(MainViewModel.RunningCount))
         {
-            return;
-        }
-
-        if (e.PropertyName == nameof(MainViewModel.SelectedAccount))
-        {
-            // Unsubscribe from old account, subscribe to new account.
-            if (vm.Accounts is not null)
-            {
-                foreach (var account in vm.Accounts)
-                {
-                    account.PropertyChanged -= OnAccountPropertyChanged;
-                    account.PropertyChanged += OnAccountPropertyChanged;
-                }
-            }
-
-            // Defer until after layout so the pilot row containers exist in the visual tree.
-            Avalonia.Threading.Dispatcher.UIThread.Post(
-                () => RefreshPilotHighlights(vm.SelectedAccount),
-                Avalonia.Threading.DispatcherPriority.Render
-            );
-        }
-        else if (e.PropertyName == nameof(MainViewModel.Accounts))
-        {
-            foreach (var account in vm.Accounts)
-            {
-                account.PropertyChanged -= OnAccountPropertyChanged;
-                account.PropertyChanged += OnAccountPropertyChanged;
-            }
+            RefreshPortraits();
         }
     }
 
-    private void OnAccountPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void RefreshPortraits()
     {
-        if (
-            sender is not SavedAccount account
-            || DataContext is not MainViewModel vm
-            || !ReferenceEquals(vm.SelectedAccount, account)
-            || e.PropertyName is not (nameof(SavedAccount.DefaultPilotId) or nameof(SavedAccount.Pilots))
-        )
+        foreach (var portrait in this.GetVisualDescendants().OfType<PilotPortrait>())
         {
-            return;
-        }
-
-        Dispatcher.UIThread.Post(() => RefreshPilotHighlights(vm.SelectedAccount), DispatcherPriority.Render);
-    }
-
-    private void RefreshPilotHighlights(SavedAccount? account)
-    {
-        if (account is null || DataContext is not MainViewModel)
-        {
-            return;
-        }
-
-        // Find all pilot row borders whose DataContext belongs to this account's pilot list.
-        var pilotId = account.DefaultPilotId;
-        foreach (var border in this.GetVisualDescendants().OfType<Border>())
-        {
-            if (border.DataContext is PilotReply pilot && account.Pilots.Contains(pilot))
-            {
-                border.Background =
-                    pilot.PilotId == pilotId
-                        ? new SolidColorBrush(Color.Parse("#1B2A30"))
-                        : new SolidColorBrush(Color.Parse("Transparent"));
-            }
+            portrait.Refresh();
         }
     }
 
@@ -211,109 +150,60 @@ public sealed partial class MainWindow : Window
 
     private async void OnAccountCardDoubleTapped(object? sender, PointerPressedEventArgs args)
     {
-        if (args.Handled)
-        {
-            return;
-        }
-        if (DataContext is not MainViewModel viewModel)
-        {
-            return;
-        }
-
-        // If the click originated from within a pilot row, let the pilot handler
-        // deal with it (launch with that pilot preselected). Only clicks on the
-        // account card itself (not on a pilot) should launch without preselection.
-        var origin = args.Source as Avalonia.Controls.Control;
-        while (origin != null)
-        {
-            if (origin.DataContext is PilotReply)
-            {
-                return;
-            }
-            origin = origin.Parent as Avalonia.Controls.Control;
-        }
-
-        // Walk up the visual tree from the clicked element to find the account card
-        var element = args.Source as Avalonia.Controls.Control;
-        SavedAccount? account = null;
-        while (element != null)
-        {
-            if (element.DataContext is SavedAccount acc)
-            {
-                account = acc;
-                break;
-            }
-            element = element.Parent as Avalonia.Controls.Control;
-        }
-
-        if (account == null)
+        if (
+            _viewModel is not { } viewModel
+            || sender is not Border { DataContext: SavedAccount account } card
+            || !args.GetCurrentPoint(card).Properties.IsLeftButtonPressed
+        )
         {
             return;
         }
 
-        var now = DateTime.UtcNow;
-        if (_lastClickedAccount == account && (now - _lastClickTime).TotalMilliseconds < 500)
+        bool doubleClick = args.ClickCount == 2 && ReferenceEquals(_lastClickedAccount, account) && _lastClickedPilotId is null;
+        _lastClickedAccount = account;
+        _lastClickedPilotId = null;
+        if (doubleClick && ReferenceEquals(viewModel.SelectedAccount, account) && viewModel.CanPlay)
         {
-            // Double click detected: launch the account without preselecting a pilot
-            _lastClickedAccount = null;
-            viewModel.SelectedAccount = account;
+            args.Handled = true;
             await viewModel.LaunchWithoutPreselectionAsync();
-        }
-        else
-        {
-            _lastClickedAccount = account;
-            _lastClickTime = now;
         }
     }
 
     private async void OnPilotSelected(object? sender, PointerPressedEventArgs args)
     {
-        if (DataContext is not MainViewModel viewModel || sender is not Border pilotRow)
+        if (
+            _viewModel is not { } viewModel
+            || sender is not Border { DataContext: PilotReply pilot } row
+            || FindCardAccount(row) is not { } account
+            || !args.GetCurrentPoint(row).Properties.IsLeftButtonPressed
+        )
         {
             return;
         }
 
-        // The Border's DataContext is the PilotReply for this row
-        if (pilotRow.DataContext is not PilotReply pilot)
+        args.Handled = true;
+        bool doubleClick = args.ClickCount == 2 && ReferenceEquals(_lastClickedAccount, account) && _lastClickedPilotId == pilot.PilotId;
+        _lastClickedAccount = account;
+        _lastClickedPilotId = pilot.PilotId;
+        if (doubleClick && ReferenceEquals(viewModel.SelectedAccount, account) && viewModel.CanPlay)
         {
-            return;
+            await viewModel.LaunchWithPilotAsync(pilot.PilotId);
         }
-
-        // Walk up from the pilot row to find the parent SavedAccount (ListBoxItem or account card Border)
-        SavedAccount? account = null;
-        var element = pilotRow.Parent as Avalonia.Controls.Control;
-        while (element != null && account == null)
+        else
         {
-            if (element.DataContext is SavedAccount acc)
+            account.DefaultPilotId = pilot.PilotId;
+            if (ReferenceEquals(viewModel.SelectedAccount, account))
             {
-                account = acc;
-            }
-            else
-            {
-                element = element.Parent as Avalonia.Controls.Control;
-            }
-        }
-
-        if (account is not null)
-        {
-            var now = DateTime.UtcNow;
-            if (_lastClickedPilot == pilot && (now - _lastPilotClickTime).TotalMilliseconds < 500)
-            {
-                // Double click detected: launch with this pilot preselected
-                _lastClickedPilot = null;
-                viewModel.SelectedAccount = account;
-                await viewModel.LaunchWithPilotAsync(pilot.PilotId);
-            }
-            else
-            {
-                _lastClickedPilot = pilot;
-                _lastPilotClickTime = now;
-                account.DefaultPilotId = pilot.PilotId;
-                viewModel.SelectedAccount = account;
                 await viewModel.SaveSettingsAsync();
-                RefreshPilotHighlights(account);
             }
-            args.Handled = true;
+            else
+            {
+                // Account selection saves the new pilot preference when it accepts the session.
+                viewModel.SelectedAccount = account;
+            }
         }
     }
+
+    private static SavedAccount? FindCardAccount(Control control) =>
+        control.GetVisualAncestors().OfType<ListBoxItem>().FirstOrDefault()?.DataContext as SavedAccount;
 }

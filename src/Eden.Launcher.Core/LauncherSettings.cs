@@ -21,9 +21,6 @@ public sealed record ServerProfile
 
 public sealed record SavedAccount(string ServerProfileId, long AccountId, string UserName, bool Developer) : INotifyPropertyChanged
 {
-    public string Initial => UserName.Length == 0 ? "E" : UserName[..1].ToUpperInvariant();
-    public string Caption => Developer ? "DEVELOPER ACCOUNT" : "EDEN ACCOUNT";
-
     private bool _isRunning;
     public bool IsRunning
     {
@@ -38,18 +35,38 @@ public sealed record SavedAccount(string ServerProfileId, long AccountId, string
         }
     }
 
-    private IReadOnlyList<PilotReply> _pilots = [];
+    private IReadOnlyList<PilotReply>? _pilots;
+
+    [JsonIgnore]
+    public string? CloneGrade => _pilots?.FirstOrDefault()?.CloneGrade;
+
+    [JsonIgnore]
+    public bool HasLoadedRoster => _pilots is not null;
+
+    [JsonIgnore]
+    public bool HasPilots => _pilots is { Count: > 0 };
+
+    [JsonIgnore]
+    public string RosterStatus => HasLoadedRoster ? "No characters yet" : "Characters load after sign-in";
+
+    [JsonIgnore]
+    public long? PreferredPilotId => DefaultPilotId ?? _pilots?.FirstOrDefault()?.PilotId;
 
     [JsonIgnore]
     public IReadOnlyList<PilotReply> Pilots
     {
-        get => _pilots;
+        get => _pilots ?? [];
         set
         {
             if (!Equals(_pilots, value))
             {
                 _pilots = value;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Pilots)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasLoadedRoster)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasPilots)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CloneGrade)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RosterStatus)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PreferredPilotId)));
             }
         }
     }
@@ -65,6 +82,7 @@ public sealed record SavedAccount(string ServerProfileId, long AccountId, string
             {
                 _defaultPilotId = value;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DefaultPilotId)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PreferredPilotId)));
             }
         }
     }

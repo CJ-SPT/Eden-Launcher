@@ -4,7 +4,15 @@ Windows and Linux desktop launcher for [Eden](https://github.com/CJ-SPT/Eden), w
 
 The launcher prepares an isolated build 3662168 client, creates standard or invitation-protected developer accounts, signs in, optionally remembers accounts, and launches against local or remote servers. The layout follows the EVE launcher: navigation rail, reserved news column, account cards, game panel, and connection status. Server news delivery is intentionally deferred.
 
-The account header contains **Add account**. Compact cards highlight the selected account, with **Sign out** below the list and launch-group controls together underneath. The wider game panel shows the selected account and running-client count above the full-width **Play** button. Client preparation remains in **Client settings**; the extra preparation shortcut appears only while setup is needed.
+The account header contains **Add account**. Account cards show character portraits and names above the account name and clone state.
+Select a character to use it with **Play**, or double-click the character to launch directly. Double-click the account footer to
+open the in-game character selection screen. **Sign out** and launch groups are below the accounts.
+
+Portraits come from the prepared client's local cache for the connected game host. A silhouette appears until the client has
+rendered the character on this computer. Return to the launcher after playing to pick up new portraits. The game uses the same
+cache for worlds on the same hostname with different ports, so use a separate prepared client folder for each of those worlds.
+
+The game panel shows the selected account and running-client count above **Play**. Client preparation is under **Client settings**.
 
 Choose **Server admin** in the top bar to open the connected server’s administration page in your browser.
 The link appears when the server publishes an administration address.

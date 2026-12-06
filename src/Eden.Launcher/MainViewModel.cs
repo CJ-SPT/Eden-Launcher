@@ -23,6 +23,7 @@ public partial class MainViewModel : ObservableObject
     private bool _updatingProfile;
     private string? _sessionAddress;
     private string? _connectedServerId;
+    private string? _gameAddress;
     private Timer? _runningStateMonitor;
     private readonly List<SavedAccount> _savedAccounts = [];
     private readonly Dictionary<string, SessionReply> _sessions = [];
@@ -62,6 +63,9 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string _clientRoot = "";
+
+    [ObservableProperty]
+    private string? _portraitCacheDirectory;
 
     [ObservableProperty]
     private bool _runLogLite;
@@ -250,6 +254,7 @@ public partial class MainViewModel : ObservableObject
         ClientStatus = "Select Use this client to verify this folder.";
 
         WinePrefix = new WinePrefixResolver(value).Resolve() ?? "";
+        UpdatePortraitCache();
     }
 
     partial void OnIsBusyChanged(bool value)
@@ -474,6 +479,8 @@ public partial class MainViewModel : ObservableObject
         _session = null;
         _sessionAddress = null;
         _connectedServerId = null;
+        _gameAddress = null;
+        UpdatePortraitCache();
         IsConnected = false;
         IsSignedIn = false;
         ShowAccountDialog = false;
@@ -514,6 +521,8 @@ public partial class MainViewModel : ObservableObject
     private void SetConnected(ServerReply server)
     {
         _connectedServerId = server.ServerId;
+        _gameAddress = server.WorldStatus == WorldStatus.Ready ? server.GameAddress : null;
+        UpdatePortraitCache();
         IsConnected = true;
         if (server.WorldStatus != WorldStatus.Ready)
         {
@@ -531,12 +540,20 @@ public partial class MainViewModel : ObservableObject
 
     private void UpdateRunningState()
     {
+        var selected = SelectedAccount;
+        bool selectedWasRunning = selected?.IsRunning == true;
         foreach (SavedAccount account in Accounts)
         {
             account.IsRunning = _connectedServerId is not null && _launcher.IsRunning(_connectedServerId, account.AccountId);
         }
         RunningCount = _launcher.RunningCount;
+        if (selectedWasRunning && selected is { IsRunning: false } && WorldReady && _session?.AccountId == selected.AccountId)
+        {
+            StartPilotLoad(selected, _session.AccessToken);
+        }
     }
+
+    private void UpdatePortraitCache() => PortraitCacheDirectory = ClientPortraitCache.Resolve(ClientRoot, _gameAddress, WinePrefix);
 
     private void StartRunningStateMonitor()
     {
@@ -667,8 +684,11 @@ public partial class MainViewModel : ObservableObject
                 {
                     DefaultPilotId = saved?.DefaultPilotId,
                     IsRunning = saved?.IsRunning ?? false,
-                    Pilots = saved?.Pilots ?? [],
                 };
+        if (!ReferenceEquals(account, saved) && saved is { HasLoadedRoster: true })
+        {
+            account.Pilots = saved.Pilots;
+        }
         _selectingAccount = true;
         try
         {
@@ -817,11 +837,11 @@ public partial class MainViewModel : ObservableObject
             var request = await _build.CreateLaunchRequestAsync(root, server, cancellation);
             if (useAccountPilot)
             {
-                if (account.DefaultPilotId is null && account.Pilots.Count == 0)
+                if (account.PreferredPilotId is null)
                 {
                     await _pilotLoad.WaitAsync(cancellation);
                 }
-                pilotId = account.DefaultPilotId ?? account.Pilots.FirstOrDefault()?.PilotId;
+                pilotId = account.PreferredPilotId;
             }
             var result = await RequestLaunchAsync(api, address, account, session, request, cancellation);
             if (result is null)
