@@ -180,7 +180,7 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
         };
         if (pilotSlot is { } slot && slot >= 0)
         {
-            arguments.Add("/autoSelectCharacter=" + slot);
+            arguments.Add("/autoSelectCharacter:" + slot);
         }
         foreach (string argument in arguments)
         {

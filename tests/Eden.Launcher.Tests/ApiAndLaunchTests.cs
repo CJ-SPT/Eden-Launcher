@@ -156,7 +156,7 @@ public sealed class ApiAndLaunchTests
             Assert.Contains("/ssoToken=ticket", start.ArgumentList);
             Assert.Equal("127.0.0.1:12345", start.Environment["EVE_PUBLIC_GATEWAY_ADDRESS"]);
             Assert.DoesNotContain(start.ArgumentList, argument => argument.Contains("EdenDev", StringComparison.Ordinal));
-            Assert.DoesNotContain(start.ArgumentList, argument => argument.StartsWith("/autoSelectCharacter=", StringComparison.Ordinal));
+            Assert.DoesNotContain(start.ArgumentList, argument => argument.StartsWith("/autoSelectCharacter:", StringComparison.Ordinal));
             var other = ClientProcesses.CreateStartInfo(root, server, account with { AccountId = 1000004 }, "ticket", "localhost:12345");
             Assert.NotEqual(
                 start.ArgumentList.Single(arg => arg.StartsWith("/settingsprofile=", StringComparison.Ordinal)),
@@ -183,13 +183,13 @@ public sealed class ApiAndLaunchTests
             var server = new ServerReply("test-server", "Test", 1, ClientBuild.Number, "127.0.0.1:26100", "http://127.0.0.1:26101");
             var account = new SessionReply(1000003, "Pilot", "secret", 1, null);
             var start = ClientProcesses.CreateStartInfo(root, server, account, "ticket", "127.0.0.1:12345", pilotSlot: 1);
-            Assert.Contains("/autoSelectCharacter=1", start.ArgumentList);
+            Assert.Contains("/autoSelectCharacter:1", start.ArgumentList);
             var noPilot = ClientProcesses.CreateStartInfo(root, server, account, "ticket", "127.0.0.1:12345");
-            Assert.DoesNotContain(noPilot.ArgumentList, argument => argument.StartsWith("/autoSelectCharacter=", StringComparison.Ordinal));
+            Assert.DoesNotContain(noPilot.ArgumentList, argument => argument.StartsWith("/autoSelectCharacter:", StringComparison.Ordinal));
             var negative = ClientProcesses.CreateStartInfo(root, server, account, "ticket", "127.0.0.1:12345", pilotSlot: -1);
             Assert.DoesNotContain(
                 negative.ArgumentList,
-                argument => argument.StartsWith("/autoSelectCharacter=", StringComparison.Ordinal)
+                argument => argument.StartsWith("/autoSelectCharacter:", StringComparison.Ordinal)
             );
         }
         finally
