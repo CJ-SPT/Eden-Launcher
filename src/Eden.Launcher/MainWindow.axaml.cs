@@ -126,6 +126,19 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        // If the click originated from within a pilot row, let the pilot handler
+        // deal with it (launch with that pilot preselected). Only clicks on the
+        // account card itself (not on a pilot) should launch without preselection.
+        var origin = args.Source as Avalonia.Controls.Control;
+        while (origin != null)
+        {
+            if (origin.DataContext is PilotReply)
+            {
+                return;
+            }
+            origin = origin.Parent as Avalonia.Controls.Control;
+        }
+
         // Walk up the visual tree from the clicked element to find the account card
         var element = args.Source as Avalonia.Controls.Control;
         SavedAccount? account = null;
